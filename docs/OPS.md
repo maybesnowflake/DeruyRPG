@@ -43,3 +43,18 @@
 - 던전 화폐: 던전 결정(판 안에서만, 끝나면 소멸). 밖에서 가져온 회복 소모품은 던전 안에서 사용 금지 (상점 물품만)
 - 데이터: `plugins/DeruyRPG/players/<uuid>.yml` (보관함·숙련도·의뢰·칭호), `ranks.yml`
 - 새 시즌: `ranks.balance-version` 올리면 랭킹 새로 시작 (이전 기록은 보존)
+
+## 2차 추가 (필드 원정·주간 의뢰·아레나·야생 초기화·챕터 2)
+| 명령 | 내용 |
+|---|---|
+| `/raid` · `/raid join` | 원정 시각·장소 / 출현 3분 전부터 64칸 안에서 참가 신청 (신청 인원으로 보스 체력) |
+| `/raid set·start·stop` (관리자) | 장소 저장(야생) · 30초 모집 후 바로 출현 · 중단. 자동 출현은 general.yml `raid.enabled: true` + `raid.times` |
+| `/quests` | 일일 + 주간 의뢰 (주간은 월요일 갱신, 레이드·아레나가 꺼져 있으면 그 의뢰는 안 나옴) |
+| `/arena set <이름> a\|b` (관리자) | 아레나 시작점 (맵 지은 뒤 좌표만). 여러 개 가능 |
+| `/arena queue·leave·forfeit·top` · `/duel <이름>` | 랭크 대기열 · 취소 · 기권 · 레이팅 순위 · 비랭크 결투 |
+| `/general wildreset` (관리자) | 야생 시즌 초기화 예약 → `confirm <시즌>` → 다음 재시작 때 백업 후 새 야생 (`plugins/DeruyRPG/backups/`) |
+| `/dg start frost` | 챕터 2 (서리 방 풀이 있어야 시작됨) |
+
+- 게임 안 명령으로 저장되는 값(허브 스폰·레이드 위치·아레나·야생 시즌)은 `state.yml` (general.yml 은 손으로 편집, 주석 유지)
+- server.properties `pvp=true` 유지 권장 — PvP 허용 여부는 플러그인(general.yml pvp·아레나)이 판정
+- 던전 서버 분리는 docs/SERVER_SPLIT.md (설계만)
