@@ -358,10 +358,23 @@ final class Arena implements Listener, CommandExecutor, TabCompleter {
             e.setCancelled(true);
             return;
         }
+        // 엔티티가 준 피해는 상대 선수(직접·투사체·소환물 주인)만 인정 — 발사기·몹·외부인 개입 차단
+        if (e instanceof org.bukkit.event.entity.EntityDamageByEntityEvent ed && !fromOpponent(ed.getDamager(), m.other(p.getUniqueId()))) {
+            e.setCancelled(true);
+            return;
+        }
         if (e.getFinalDamage() >= p.getHealth()) {
             e.setCancelled(true);
             roundWon(m, m.other(p.getUniqueId()), p.getName() + " 쓰러짐");
         }
+    }
+
+    private static boolean fromOpponent(org.bukkit.entity.Entity d, UUID opp) {
+        if (d.getUniqueId().equals(opp)) return true;
+        if (d instanceof org.bukkit.entity.Projectile pr && pr.getShooter() instanceof org.bukkit.entity.Entity sh) return sh.getUniqueId().equals(opp);
+        if (d instanceof org.bukkit.entity.Tameable t && t.getOwner() != null) return t.getOwner().getUniqueId().equals(opp);
+        if (d instanceof org.bukkit.entity.AreaEffectCloud c && c.getSource() instanceof org.bukkit.entity.Entity sh) return sh.getUniqueId().equals(opp);
+        return false;
     }
 
     @EventHandler
