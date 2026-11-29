@@ -82,7 +82,8 @@ final class Arena implements Listener, CommandExecutor, TabCompleter {
         final Map<UUID, Saved> saved = new HashMap<>();
         State state = State.LOCK;
         long roundEndsAt;
-        int round;
+        int round, ties;
+        final long startedAt = System.currentTimeMillis();
 
         Match(String arena, Player pa, Player pb, boolean ranked) {
             this.arena = arena;
@@ -288,10 +289,18 @@ final class Arena implements Listener, CommandExecutor, TabCompleter {
         long now = System.currentTimeMillis();
         // 라운드 시간 초과: 남은 체력 비율 높은 쪽
         for (Match m : new HashSet<>(byPlayer.values())) {
+            if (m.state != State.END && now - m.startedAt > 10 * 60_000) { // 경기 전체 10분 상한 → 아레나 반환
+                end(m, null, "경기 시간 초과");
+                continue;
+            }
             if (m.state != State.FIGHT || now < m.roundEndsAt) continue;
             Player pa = Bukkit.getPlayer(m.a), pb = Bukkit.getPlayer(m.b);
             if (pa == null || pb == null) continue;
             double ra = pa.getHealth() / maxHp(pa), rb = pb.getHealth() / maxHp(pb);
+            if (Math.abs(ra - rb) < 0.01 && ++m.ties >= 2) { // 동률 재경기는 1번까지
+                end(m, null, "시간 초과 동률");
+                continue;
+            }
             if (Math.abs(ra - rb) < 0.01) {
                 m.state = State.LOCK;
                 for (Player p : List.of(pa, pb)) p.sendMessage(General.msg("[아레나] 시간 초과 · 체력 동률 — 라운드 다시", NamedTextColor.YELLOW));
