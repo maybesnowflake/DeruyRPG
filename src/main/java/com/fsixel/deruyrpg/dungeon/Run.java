@@ -63,6 +63,13 @@ final class Run {
     /** 라운드 종류(BOSS/MINIBOSS) → 클리어까지 걸린 초 */
     final Map<String, Long> roundSeconds = new HashMap<>();
 
+    // ---- 던전 화폐: 던전 결정 (판별 잔액, 판 끝나면 소멸)
+    final Map<UUID, Integer> crystals = new HashMap<>();
+
+    int crystals(UUID u) {
+        return crystals.getOrDefault(u, 0);
+    }
+
     // ---- 콘텐츠 (DungeonContent)
     /** 상인·정령·탐험가 NPC */
     final List<UUID> npcs = new ArrayList<>();

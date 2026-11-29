@@ -74,6 +74,7 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
     private final BukkitTask task;
 
     private DungeonMobs dmobs;
+    private DungeonHooks hooks = DungeonHooks.NONE;
     private RunLog runLog;
     private final NamespacedKey modeKey;
     private DungeonContent content;
@@ -198,6 +199,7 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
         run.startedAt = System.currentTimeMillis();
         run.startSize = run.members.size();
         for (Player p : players) run.startNames.add(p.getName());
+        for (Player p : players) hooks.beforeEnter(p); // 반입 금지 물품 맡기기
         run.chapter = c;
         run.stage = c.round(c.start()).stage();
         broadcast(run, Component.text("[던전] " + c.name() + " 챕터 시작 — 목숨 " + maxLives + "개", NamedTextColor.GOLD));
@@ -214,6 +216,7 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
         removeBoss(run);
         accrueBoss(run);
         runLog.write(run, cleared ? "clear" : stopping ? "stop" : "fail", run.startNames);
+        List<UUID> endMembers = new ArrayList<>(run.members);
         Location back = returnLoc != null ? returnLoc : Bukkit.getWorlds().getFirst().getSpawnLocation();
         for (UUID u : run.members) {
             byPlayer.remove(u);
@@ -221,12 +224,19 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
             if (p == null) continue;
             restore(run, p);
             p.teleport(back);
+            hooks.afterLeave(p);
             p.showTitle(Title.title(
                     Component.text(cleared ? "챕터 클리어!" : "던전 실패", cleared ? NamedTextColor.GOLD : NamedTextColor.RED),
                     Component.text("기본 월드로 돌아갑니다", NamedTextColor.GRAY)));
         }
         runs.remove(run.id);
         freeZone(run);
+        try { // 보상·기록·의뢰 (일반 모드)
+            hooks.runEnded(new DungeonHooks.Result(run.chapter.id(), run.chapter.name(), cleared, stopping, endMembers,
+                    List.copyOf(run.startNames), run.startSize, (System.currentTimeMillis() - run.startedAt) / 1000, run.deaths));
+        } catch (Throwable t) {
+            plugin.getLogger().warning("던전 종료 후처리 오류: " + t);
+        }
     }
 
     private boolean stopping;
@@ -573,9 +583,9 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
         if (bonus > 0) {
             for (UUID u : run.aliveMembers()) {
                 Player p = Bukkit.getPlayer(u);
-                if (p != null) DungeonContent.give(p, new ItemStack(Material.EMERALD, bonus));
+                if (p != null) content.addCrystals(run, u, bonus);
             }
-            hint(run, "클리어 보상: 에메랄드 " + bonus);
+            hint(run, "클리어 보상: 던전 결정 " + bonus);
         }
         if (r.last()) {
             String next = run.chapter.nextChapter();
@@ -818,6 +828,7 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
 
     private void restore(Run run, Player p) {
         p.getPersistentDataContainer().remove(modeKey);
+        content.purge(p); // 던전 결정·던전에서 산 물건 회수
         GameMode gm = run.originalMode.getOrDefault(p.getUniqueId(), GameMode.SURVIVAL);
         p.setGameMode(gm);
         if (gm != GameMode.SPECTATOR) heal(p);
@@ -837,7 +848,9 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
             gm = GameMode.SURVIVAL;
         }
         p.setGameMode(gm);
+        content.purge(p);
         p.teleport(returnLoc != null ? returnLoc : Bukkit.getWorlds().getFirst().getSpawnLocation());
+        hooks.afterLeave(p);
         p.sendMessage(Component.text("[던전] 이전 판이 중단돼 원래 상태로 복구했습니다", NamedTextColor.YELLOW));
     }
 
@@ -849,6 +862,7 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
         restore(run, e.getPlayer());
         Location back = returnLoc != null ? returnLoc : Bukkit.getWorlds().getFirst().getSpawnLocation();
         e.getPlayer().teleport(back);
+        hooks.afterLeave(e.getPlayer());
         run.members.remove(u);
         run.down.remove(u);
         BukkitTask t = run.respawnTasks.remove(u);
@@ -864,11 +878,11 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
         if (id == null) return;
         Run run = runs.get(id);
         if (run != null) run.mobs.remove(e.getEntity().getUniqueId());
-        e.getDrops().clear(); // 보상은 에메랄드만 (상점 화폐)
+        e.getDrops().clear(); // 보상은 던전 결정만 (던전 상점 화폐)
         e.setDroppedExp(0);
-        // 특별 이벤트 중 추가 몹은 에메랄드 없음 (파밍 방지)
+        // 특별 이벤트 중 추가 몹은 결정 없음 (파밍 방지)
         if (run != null && run.event == null) {
-            e.getDrops().add(new ItemStack(Material.EMERALD, content.emeraldsFor(run, dmobs.idOf(e.getEntity()))));
+            e.getDrops().add(content.crystal(run, content.emeraldsFor(run, dmobs.idOf(e.getEntity()))));
         }
     }
 
@@ -908,6 +922,19 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
     }
 
     // ================================================================== 공개 API (상점 등)
+
+    public void setHooks(DungeonHooks h) {
+        hooks = h != null ? h : DungeonHooks.NONE;
+    }
+
+    /** 진행 중인 판 수 (대기열 상한용). */
+    public int activeRunCount() {
+        return runs.size();
+    }
+
+    public boolean inDungeon(java.util.UUID u) {
+        return byPlayer.containsKey(u);
+    }
 
     /** 목숨을 더 살 수 있는지 (스테이지 2부터, buy-max-lives 미만). */
     boolean canBuyLife(Player p) {
@@ -1049,6 +1076,7 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
         UUID u = p.getUniqueId();
         restore(run, p);
         p.teleport(returnLoc != null ? returnLoc : Bukkit.getWorlds().getFirst().getSpawnLocation());
+        hooks.afterLeave(p);
         run.members.remove(u);
         run.down.remove(u);
         BukkitTask t = run.respawnTasks.remove(u);
