@@ -372,6 +372,37 @@ final class Arena implements Listener, CommandExecutor, TabCompleter {
         if (byPlayer.containsKey(u)) forfeit(e.getPlayer(), "접속 끊김 (기권)");
     }
 
+    /** 경기 영역: 두 시작점 중간 기준, 반경 = 둘 사이 거리 절반 + 12 (최소 24). */
+    private boolean inside(Match m, Location l) {
+        Location a = g.getLoc("arenas." + m.arena + ".a"), b = g.getLoc("arenas." + m.arena + ".b");
+        if (a == null || b == null || l.getWorld() == null || !l.getWorld().equals(a.getWorld())) return false;
+        double r = Math.max(24, a.distance(b) / 2 + 12);
+        Location mid = a.clone().add(b).multiply(0.5);
+        return l.distanceSquared(mid) <= r * r;
+    }
+
+    /** 엔더 진주·후렴과 등 비명령 이동으로 경기장 밖으로 나가는 것 차단. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onTeleport(org.bukkit.event.player.PlayerTeleportEvent e) {
+        Match m = byPlayer.get(e.getPlayer().getUniqueId());
+        if (m == null || m.state == State.END || e.getTo() == null) return;
+        if (!inside(m, e.getTo())) {
+            e.setCancelled(true);
+            e.getPlayer().sendActionBar(General.msg("경기장 밖으로 나갈 수 없습니다 (/arena forfeit)", NamedTextColor.RED));
+        }
+    }
+
+    /** 걸어서 경계를 넘으면 자기 시작점으로 되돌림. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onMove(org.bukkit.event.player.PlayerMoveEvent e) {
+        if (!e.hasChangedBlock()) return;
+        Match m = byPlayer.get(e.getPlayer().getUniqueId());
+        if (m == null || m.state == State.END || inside(m, e.getTo())) return;
+        Location home = g.getLoc("arenas." + m.arena + "." + (e.getPlayer().getUniqueId().equals(m.a) ? "a" : "b"));
+        if (home != null) e.setTo(home);
+        e.getPlayer().sendActionBar(General.msg("경기장 밖으로 나갈 수 없습니다 (/arena forfeit)", NamedTextColor.RED));
+    }
+
     /** 경기·대기 중 다른 명령 차단 (이탈 경로 통일). */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onCommand(PlayerCommandPreprocessEvent e) {
