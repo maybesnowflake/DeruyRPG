@@ -176,15 +176,28 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
         if (!pvp(victim.getWorld())) e.setCancelled(true);
     }
 
+    /** 해로운 효과가 하나라도 있는지 (이로운 물약은 PvP 꺼져도 파티원에게 적용). */
+    private static boolean harmful(java.util.Collection<org.bukkit.potion.PotionEffect> effects) {
+        for (var pe : effects) {
+            if (pe.getType().getCategory() == org.bukkit.potion.PotionEffectTypeCategory.HARMFUL) return true;
+        }
+        return false;
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onPotion(PotionSplashEvent e) {
         if (!(e.getPotion().getShooter() instanceof Player a) || pvp(e.getEntity().getWorld())) return;
+        if (!harmful(e.getPotion().getEffects())) return;
         for (LivingEntity le : e.getAffectedEntities()) if (le instanceof Player p && !p.equals(a)) e.setIntensity(le, 0);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onCloud(AreaEffectCloudApplyEvent e) {
         if (!(e.getEntity().getSource() instanceof Player a) || pvp(e.getEntity().getWorld())) return;
+        AreaEffectCloud c = e.getEntity();
+        List<org.bukkit.potion.PotionEffect> fx = new ArrayList<>(c.getCustomEffects());
+        if (c.getBasePotionType() != null) fx.addAll(c.getBasePotionType().getPotionEffects());
+        if (!harmful(fx)) return;
         e.getAffectedEntities().removeIf(le -> le instanceof Player p && !p.equals(a));
     }
 

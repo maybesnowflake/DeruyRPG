@@ -109,6 +109,7 @@ public final class General implements DungeonHooks {
 
     public void shutdown() {
         queue.shutdown();
+        storage.flushAll();
         store.shutdown();
     }
 

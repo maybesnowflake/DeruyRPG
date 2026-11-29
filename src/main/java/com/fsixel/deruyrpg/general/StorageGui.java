@@ -83,6 +83,17 @@ final class StorageGui implements Listener, CommandExecutor {
         viewer.openInventory(h.inv);
     }
 
+    /** 종료·리로드 전: 열린 보관함 내용을 저장하고 창을 닫음 (닫기 이벤트에 기대지 않음). */
+    void flushAll() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            Inventory top = p.getOpenInventory().getTopInventory();
+            if (top.getHolder() instanceof Holder h) {
+                g.store.get(h.owner).setItems("storage", top.getContents());
+                p.closeInventory();
+            }
+        }
+    }
+
     @EventHandler
     public void onClose(InventoryCloseEvent e) {
         if (!(e.getInventory().getHolder() instanceof Holder h)) return;
