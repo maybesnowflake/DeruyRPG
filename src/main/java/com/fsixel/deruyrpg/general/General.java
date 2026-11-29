@@ -116,6 +116,29 @@ public final class General implements DungeonHooks {
         worlds.reload();
     }
 
+    /** 위치는 월드 이름+좌표로 저장 (월드가 아직 안 불러와졌을 때 state.yml 전체를 못 읽는 문제 방지). */
+    void setLoc(String path, @Nullable org.bukkit.Location l) {
+        if (l == null || l.getWorld() == null) {
+            state.set(path, null);
+            return;
+        }
+        state.set(path + ".world", l.getWorld().getName());
+        state.set(path + ".x", l.getX());
+        state.set(path + ".y", l.getY());
+        state.set(path + ".z", l.getZ());
+        state.set(path + ".yaw", (double) l.getYaw());
+        state.set(path + ".pitch", (double) l.getPitch());
+    }
+
+    /** 월드가 없으면 null. */
+    @Nullable org.bukkit.Location getLoc(String path) {
+        String wn = state.getString(path + ".world");
+        org.bukkit.World w = wn == null ? null : Bukkit.getWorld(wn);
+        if (w == null) return null;
+        return new org.bukkit.Location(w, state.getDouble(path + ".x"), state.getDouble(path + ".y"), state.getDouble(path + ".z"),
+                (float) state.getDouble(path + ".yaw"), (float) state.getDouble(path + ".pitch"));
+    }
+
     void saveState() {
         try {
             state.save(stateFile);

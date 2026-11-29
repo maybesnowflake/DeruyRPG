@@ -77,7 +77,7 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
     }
 
     Location hubSpawn() {
-        Location l = g.state.getLocation("hub-spawn");
+        Location l = g.getLoc("hub-spawn");
         return l != null && l.getWorld() != null ? l : hub.getSpawnLocation();
     }
 
@@ -193,7 +193,7 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
         }
         if (cmd.getName().equals("hub")) {
             if (args.length >= 1 && args[0].equalsIgnoreCase("set") && p.hasPermission("deruyrpg.admin")) {
-                g.state.set("hub-spawn", p.getLocation());
+                g.setLoc("hub-spawn", p.getLocation());
                 g.state.set("hub-world", p.getWorld().getName());
                 g.saveState();
                 reload();
@@ -220,7 +220,7 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
         p.sendMessage(General.msg("야생으로 이동할 곳을 찾는 중...", NamedTextColor.GRAY));
         findSafe(wild, 0, loc -> {
             searching.remove(p.getUniqueId());
-            if (!p.isOnline() || g.inDungeon(p)) return; // 찾는 사이 던전에 들어갔으면 취소
+            if (!p.isOnline() || g.inDungeon(p) || g.arena.busyMatch(p)) return; // 찾는 사이 던전·아레나 경기에 들어갔으면 취소
             if (loc == null) {
                 p.sendMessage(General.msg("안전한 곳을 못 찾았습니다 — 다시 시도해 주세요", NamedTextColor.RED));
                 wildCd.remove(p.getUniqueId());

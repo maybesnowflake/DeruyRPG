@@ -69,7 +69,7 @@ final class FieldRaid implements Listener, CommandExecutor, TabCompleter {
     }
 
     private @Nullable Location spot() {
-        return g.state.getLocation("raid.location");
+        return g.getLoc("raid.location");
     }
 
     boolean active() {
@@ -204,7 +204,7 @@ final class FieldRaid implements Listener, CommandExecutor, TabCompleter {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onHit(EntityDamageByEntityEvent e) {
         MossWarden b = boss;
-        if (b == null || !b.owns(e.getEntity())) return;
+        if (b == null || !e.getEntity().equals(b.hitbox())) return; // 이 보스 본체만 (다른 보스·졸개 제외)
         Player p = e.getDamager() instanceof Player pl ? pl
                 : e.getDamager() instanceof Projectile pr && pr.getShooter() instanceof Player pl2 ? pl2 : null;
         if (p == null) return;
@@ -244,7 +244,7 @@ final class FieldRaid implements Listener, CommandExecutor, TabCompleter {
             }
             case "set" -> {
                 if (admin && s instanceof Player p) {
-                    g.state.set("raid.location", p.getLocation());
+                    g.setLoc("raid.location", p.getLocation());
                     g.saveState();
                     s.sendMessage(General.msg("레이드 위치 저장 (general.yml raid.enabled · raid.times 확인)", NamedTextColor.GREEN));
                 }

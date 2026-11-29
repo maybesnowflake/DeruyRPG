@@ -138,7 +138,7 @@ final class Arena implements Listener, CommandExecutor, TabCompleter {
         List<String> out = new ArrayList<>();
         ConfigurationSection s = g.state.getConfigurationSection("arenas");
         if (s == null) return out;
-        for (String n : s.getKeys(false)) if (s.getLocation(n + ".a") != null && s.getLocation(n + ".b") != null) out.add(n);
+        for (String n : s.getKeys(false)) if (g.getLoc("arenas." + n + ".a") != null && g.getLoc("arenas." + n + ".b") != null) out.add(n);
         return out;
     }
 
@@ -197,8 +197,8 @@ final class Arena implements Listener, CommandExecutor, TabCompleter {
         if (pa == null || pb == null) return;
         m.round++;
         m.state = State.LOCK;
-        reset(pa, g.state.getLocation("arenas." + m.arena + ".a"));
-        reset(pb, g.state.getLocation("arenas." + m.arena + ".b"));
+        reset(pa, g.getLoc("arenas." + m.arena + ".a"));
+        reset(pb, g.getLoc("arenas." + m.arena + ".b"));
         String score = m.wins.getOrDefault(m.a, 0) + " : " + m.wins.getOrDefault(m.b, 0);
         for (Player p : List.of(pa, pb)) {
             p.showTitle(Title.title(Component.text(m.round + "라운드", NamedTextColor.GOLD), Component.text(score + " · " + LOCK_SECONDS + "초 뒤 시작", NamedTextColor.GRAY)));
@@ -386,7 +386,7 @@ final class Arena implements Listener, CommandExecutor, TabCompleter {
                     s.sendMessage(General.msg("/arena set <이름> <a|b> (관리자, 그 자리에서)", NamedTextColor.RED));
                     return true;
                 }
-                g.state.set("arenas." + args[1] + "." + args[2].toLowerCase(Locale.ROOT), p.getLocation());
+                g.setLoc("arenas." + args[1] + "." + args[2].toLowerCase(Locale.ROOT), p.getLocation());
                 g.saveState();
                 s.sendMessage(General.msg("아레나 " + args[1] + " 시작점 " + args[2] + " 저장" + (arenaNames().contains(args[1]) ? " (사용 가능)" : " (a·b 둘 다 필요)"), NamedTextColor.GREEN));
             }
