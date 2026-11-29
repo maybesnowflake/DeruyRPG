@@ -24,3 +24,22 @@
 몹·보스 인원 보정, 이벤트 확률, 에메랄드 보상, 상점 가격을 코드 수정 없이 조정 → `/dg reload`.
 이미 서버에 dungeon.yml 이 있으면 새 `balance:` 섹션이 자동으로 안 들어가므로, jar 안의 dungeon.yml 에서 그 섹션만 복사해 붙여넣기 (없으면 기본값 사용).
 보스 체력은 기준 인원(boss-base-players, 기본 4)에 맞춘 값 — 2인이면 0.7배, 6인이면 1.3배.
+
+## 일반 모드 (general.yml)
+| 명령 | 내용 |
+|---|---|
+| `/hub` · `/hub set`(관리자) | 허브로 이동 · 지금 위치를 허브 스폰으로 (이때부터 허브 보호·PvP 규칙 적용) |
+| `/wild` | 야생 무작위 안전 위치 (쿨다운 60초) |
+| `/storage` | 개인 보관함 54칸 (허브에서만, 관리자는 `/storage <이름>`) |
+| `/party ...` · `/pc` | 파티 (create·invite·accept·ready·dungeon <챕터>·cancel·leave·kick·promote·disband) · 파티 채팅 |
+| `/mastery` | 무기 숙련도 (몹 처치 → 레벨, 레벨당 몹 피해 +1%) |
+| `/forge` · `/forge go` | 대장간: 손에 든 무기 강화 (+1~+5, 챕터 정수 소모) — 허브 |
+| `/quests` | 오늘의 의뢰 3개 (자정 갱신, 완료 즉시 보상) |
+| `/rank [챕터]` · `/title` | 랭킹 (인원·밸런스 버전별) · 칭호 선택 |
+| `/general` (관리자) | general.yml 다시 읽기 |
+
+- 처음 설정: 허브 위치에서 `/hub set` → `/dg setreturn` 생략 가능(던전 귀환 = 허브 스폰)
+- 던전 신청 흐름: 파티원 전원 허브에서 `/party ready` → 파티장 `/party dungeon jungle` → 대기열(동시 `dungeon.max-concurrent`판) → 입장
+- 던전 화폐: 던전 결정(판 안에서만, 끝나면 소멸). 반입 금지 물품은 입장 시 맡기고 귀환 때 돌려받음
+- 데이터: `plugins/DeruyRPG/players/<uuid>.yml` (보관함·숙련도·의뢰·칭호·던전 임시 보관), `ranks.yml`
+- 새 시즌: `ranks.balance-version` 올리면 랭킹 새로 시작 (이전 기록은 보존)
