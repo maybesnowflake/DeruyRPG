@@ -58,6 +58,9 @@ final class Run {
     int startSize;
     final List<String> startNames = new ArrayList<>();
     int deaths;
+    /** 지금 챕터 기준 (연결 챕터마다 결과를 따로 넘김) */
+    long chapterStartedAt = System.currentTimeMillis();
+    int chapterDeaths;
     long roundStartedAt;
     final List<String> path = new ArrayList<>();
     /** 라운드 종류(BOSS/MINIBOSS) → 클리어까지 걸린 초 */

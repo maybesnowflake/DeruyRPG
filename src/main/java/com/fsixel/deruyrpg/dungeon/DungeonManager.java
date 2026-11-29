@@ -197,6 +197,7 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
         }
         runs.put(run.id, run);
         run.startedAt = System.currentTimeMillis();
+        run.chapterStartedAt = run.startedAt;
         run.startSize = run.members.size();
         for (Player p : players) run.startNames.add(p.getName());
         for (Player p : players) hooks.beforeEnter(p); // 반입 금지 물품 맡기기
@@ -231,9 +232,18 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
         }
         runs.remove(run.id);
         freeZone(run);
-        try { // 보상·기록·의뢰 (일반 모드)
-            hooks.runEnded(new DungeonHooks.Result(run.chapter.id(), run.chapter.name(), cleared, stopping, endMembers,
-                    List.copyOf(run.startNames), run.startSize, (System.currentTimeMillis() - run.startedAt) / 1000, run.deaths));
+        chapterEnded(run, cleared, endMembers);
+    }
+
+    private void chapterEnded(Run run, boolean cleared) {
+        chapterEnded(run, cleared, new ArrayList<>(run.members));
+    }
+
+    /** 챕터 하나의 결과 (연결 챕터면 챕터마다): 보상·기록·의뢰 (일반 모드). 시간·사망은 그 챕터 기준. */
+    private void chapterEnded(Run run, boolean cleared, List<UUID> members) {
+        try {
+            hooks.runEnded(new DungeonHooks.Result(run.chapter.id(), run.chapter.name(), cleared, stopping, members,
+                    List.copyOf(run.startNames), run.startSize, (System.currentTimeMillis() - run.chapterStartedAt) / 1000, run.chapterDeaths));
         } catch (Throwable t) {
             plugin.getLogger().warning("던전 종료 후처리 오류: " + t);
         }
@@ -591,6 +601,9 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
             String next = run.chapter.nextChapter();
             ChapterDef nc = next != null ? chapters.get(next) : null;
             if (nc != null && missing(nc).isEmpty()) {
+                chapterEnded(run, true); // 끝낸 챕터의 보상·기록·의뢰
+                run.chapterStartedAt = System.currentTimeMillis();
+                run.chapterDeaths = 0;
                 // 다음 챕터: 목숨 0인 사람도 부활 (목숨 1)
                 for (UUID u : run.members) if (run.lives(u) <= 0) run.lives.put(u, 1);
                 run.chapter = nc;
@@ -759,6 +772,7 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
         int left = Math.max(0, run.lives(u) - 1);
         run.lives.put(u, left);
         run.deaths++;
+        run.chapterDeaths++;
         run.down.add(u);
         p.setGameMode(GameMode.SPECTATOR);
         for (PotionEffect pe : p.getActivePotionEffects()) p.removePotionEffect(pe.getType());

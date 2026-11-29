@@ -290,6 +290,12 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
         if (e.getEntity() instanceof Monster && e.getSpawnReason() == CreatureSpawnEvent.SpawnReason.NATURAL) e.setCancelled(true);
     }
 
+    /** 리스폰 정박대·침대 등 블록 폭발. */
+    @EventHandler(ignoreCancelled = true)
+    public void onBlockExplode(org.bukkit.event.block.BlockExplodeEvent e) {
+        if (protecting(e.getBlock().getWorld())) e.blockList().clear();
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onExplode(EntityExplodeEvent e) {
         if (protecting(e.getLocation().getWorld())) e.blockList().clear();
