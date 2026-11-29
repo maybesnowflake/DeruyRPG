@@ -1,7 +1,7 @@
 # DeruyRPG 일반 모드 설정 (/general reload — 관리자)
 # 구조: 허브(고정, 보호) + 야생(자원, 초기화 가능) + 던전(별도 월드, 나중에 별도 서버)
 
-hub-world: ""            # 비우면 서버 기본 월드
+hub-world: ""            # 비우면 서버 기본 월드를 허브로 "이동용"으로만 씀 (보호·PvP 규칙 꺼짐) — /hub set 으로 정하면 켜짐
 wild-world: deruyrpg_wild  # 없으면 자동 생성 (일반 지형)
 wild-radius: 3000        # /wild 무작위 위치 반경 (야생 스폰 기준)
 wild-cooldown-seconds: 60

@@ -33,6 +33,8 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
 
     private final General g;
     private World hub;
+    /** 허브를 명시적으로 정했는지 (hub-world 또는 /hub set). 안 정했으면 기본 월드를 허브로 '이동용'으로만 쓰고 보호·PvP 규칙은 적용 안 함 — 기존 야생 서버가 갑자기 보호되는 사고 방지 */
+    private boolean hubConfigured;
     private @Nullable World wild;
     private final Map<UUID, Long> wildCd = new HashMap<>();
     private final Set<UUID> searching = new HashSet<>();
@@ -48,6 +50,8 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
         String hn = g.cfg.getString("hub-world", "");
         World h = hn == null || hn.isBlank() ? null : Bukkit.getWorld(hn);
         hub = h != null ? h : Bukkit.getWorlds().getFirst();
+        hubConfigured = h != null;
+        if (!hubConfigured) g.plugin.getLogger().info("[일반 모드] 허브 월드 미설정 — /hub set 하면 허브 보호·PvP 규칙이 켜집니다");
         String wn = g.cfg.getString("wild-world", "deruyrpg_wild");
         if (wn != null && !wn.isBlank()) {
             wild = Bukkit.getWorld(wn);
@@ -72,7 +76,7 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
     boolean pvp(World w) {
         String n = w.getName();
         if (g.cfg.isSet("pvp.worlds." + n)) return g.cfg.getBoolean("pvp.worlds." + n);
-        if (w.equals(hub)) return g.cfg.getBoolean("pvp.hub", false);
+        if (hubConfigured && w.equals(hub)) return g.cfg.getBoolean("pvp.hub", false);
         if (wild != null && w.equals(wild)) return g.cfg.getBoolean("pvp.wild", false);
         if (n.equals(DungeonWorld.NAME)) return g.cfg.getBoolean("pvp.dungeon", false);
         return w.getPVP();
@@ -180,8 +184,12 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
 
     // ================================================================== 허브 보호
 
+    private boolean protecting(World w) {
+        return hubConfigured && g.cfg.getBoolean("hub-protection.enabled", true) && isHub(w);
+    }
+
     private boolean guarded(World w, @Nullable Player p) {
-        if (!g.cfg.getBoolean("hub-protection.enabled", true) || !isHub(w)) return false;
+        if (!protecting(w)) return false;
         return p == null || !p.hasPermission("deruyrpg.build");
     }
 
@@ -245,33 +253,32 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
     /** 허브에선 플레이어가 다치지 않음 (공허는 스폰으로). */
     @EventHandler(ignoreCancelled = true)
     public void onHurt(EntityDamageEvent e) {
-        if (!(e.getEntity() instanceof Player p) || !g.cfg.getBoolean("hub-protection.enabled", true) || !isHub(p.getWorld())) return;
+        if (!(e.getEntity() instanceof Player p) || !protecting(p.getWorld())) return;
         e.setCancelled(true);
         if (e.getCause() == EntityDamageEvent.DamageCause.VOID) p.teleport(hubSpawn());
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onHunger(FoodLevelChangeEvent e) {
-        if (e.getEntity() instanceof Player p && g.cfg.getBoolean("hub-protection.enabled", true) && isHub(p.getWorld())
-                && e.getFoodLevel() < p.getFoodLevel()) {
+        if (e.getEntity() instanceof Player p && protecting(p.getWorld()) && e.getFoodLevel() < p.getFoodLevel()) {
             e.setCancelled(true);
         }
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onMonster(CreatureSpawnEvent e) {
-        if (!g.cfg.getBoolean("hub-protection.enabled", true) || !isHub(e.getLocation().getWorld())) return;
+        if (!protecting(e.getLocation().getWorld())) return;
         if (e.getEntity() instanceof Monster && e.getSpawnReason() == CreatureSpawnEvent.SpawnReason.NATURAL) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onExplode(EntityExplodeEvent e) {
-        if (g.cfg.getBoolean("hub-protection.enabled", true) && isHub(e.getLocation().getWorld())) e.blockList().clear();
+        if (protecting(e.getLocation().getWorld())) e.blockList().clear();
     }
 
     /** 처음 들어오는 사람은 허브 스폰으로. */
     @EventHandler
     public void onFirstJoin(PlayerJoinEvent e) {
-        if (!e.getPlayer().hasPlayedBefore()) e.getPlayer().teleport(hubSpawn());
+        if (hubConfigured && !e.getPlayer().hasPlayedBefore()) e.getPlayer().teleport(hubSpawn());
     }
 }
