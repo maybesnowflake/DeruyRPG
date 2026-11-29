@@ -35,9 +35,18 @@ public final class Targets {
         return e.getPersistentDataContainer().has(SUMMON_KEY, PersistentDataType.BYTE);
     }
 
+    /** 플레이어를 스킬 대상으로 삼아도 되는 월드인지 (일반 모드가 설정, 기본 허용). */
+    public static java.util.function.Predicate<org.bukkit.World> pvpAllowed = w -> true;
+    /** 두 플레이어 사이 PvP 허용 (아레나 경기 등 개인 규칙 포함, 일반 모드가 설정). 기본 = 대상 월드 규칙. */
+    public static java.util.function.BiPredicate<Player, Player> pvpPair = (a, b) -> pvpAllowed.test(b.getWorld());
+
+    /** 두 플레이어가 서로 지원(회복·버프)해도 되는지 (아레나 경기 경계, 일반 모드가 설정). 기본 허용. */
+    public static java.util.function.BiPredicate<Player, Player> allyPair = (a, b) -> true;
+
     public static boolean isAlly(Player self, Entity other) {
         if (other.equals(self)) return true;
         if (!(other instanceof Player op)) return false;
+        if (!allyPair.test(self, op)) return false; // 아레나 경기 밖에서 경기 참가자 지원 금지
         // 메인 스코어보드(/team) 기준 — TAB 같은 플러그인이 개인 스코어보드를 줘도 팀 판정 유지
         Team team = org.bukkit.Bukkit.getScoreboardManager().getMainScoreboard().getEntryTeam(self.getName());
         if (team == null) team = self.getScoreboard().getEntryTeam(self.getName());
@@ -47,6 +56,7 @@ public final class Targets {
     /** 공격 가능한 대상인지 (자신·아군·소환물·관전자·크리에이티브·갑옷거치대 제외). */
     public static boolean isEnemy(Player self, Entity e) {
         if (!(e instanceof LivingEntity le) || le.isDead()) return false;
+        if (e instanceof Player p && !pvpPair.test(self, p)) return false; // PvP 규칙 (월드별 + 아레나, 일반 모드)
         if (e instanceof ArmorStand || isSummon(e)) return false;
         if (isAlly(self, e)) return false;
         if (e instanceof Player p && (p.getGameMode() == GameMode.SPECTATOR || p.getGameMode() == GameMode.CREATIVE)) {

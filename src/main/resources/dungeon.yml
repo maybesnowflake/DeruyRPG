@@ -75,3 +75,44 @@ chapters:
       s2shop: { stage: 2, type: shop,  name: "사원 상인", next: [s2final] }
       s2final: { stage: 2, type: shop, name: "수문 앞 상인", next: [boss] }
       boss:  { stage: 2, type: boss,   name: "수문 — 이끼 수문장", next: [] }
+
+  # ================= 챕터 2: 서리 봉우리 (docs/CHAPTER2_FROST.md) — 방은 맵 세션 몫
+  # 방 풀: rooms/frost_camp, frost_combat, frost_elite, frost_puzzle, frost_shop, frost_rest, frost_miniboss, frost_boss
+  # 풀이 비어 있으면 /dg start frost 가 "방 템플릿 없음" 으로 거부됨 (정상)
+  # 맵 계약: cold 태그 전투 방에는 불 켜진 모닥불 1개 이상
+  # 보스: 서리 수호자 제작 전까지 이끼 수문장으로 임시 대체
+  frost:
+    name: "서리 봉우리"
+    start: fcamp
+    next-chapter: ""
+    temperature: true
+    stage-rewards:
+      2: 1
+    rounds:
+      # ---------------- 스테이지 1: 설원 기슭 (무기별 길 4개)
+      fcamp: { stage: 1, type: rest, pool: frost_camp, name: "설원 베이스캠프", next: [fa1, fb1, fc1, fd1] }
+      fa1: { stage: 1, type: combat, pool: frost_combat, tags: [cold, vertical], name: "빙벽 오르막", waves: [["frost_stray:3", "frost_creeper:1"], ["frost_stray:2", "ice_spider:2"]], next: [fa2] }
+      fa2: { stage: 1, type: puzzle, pool: frost_puzzle, tags: [cold, vertical], name: "고드름 길", next: [fa3] }
+      fa3: { stage: 1, type: shop, pool: frost_shop, name: "산장 상인", next: [s2in] }
+      fb1: { stage: 1, type: combat, pool: frost_combat, tags: [cold, water], name: "얼음 호수", waves: [["frost_creeper:2", "ice_spider:2"], ["blizzard_breeze:1", "frost_stray:2"]], next: [fb2] }
+      fb2: { stage: 1, type: combat, pool: frost_combat, tags: [cold, water], name: "금 간 얼음", waves: [["frost_creeper:3", "frost_stray:2"]], next: [fb3] }
+      fb3: { stage: 1, type: shop, pool: frost_shop, name: "얼음낚시 상인", next: [s2in] }
+      fc1: { stage: 1, type: combat, pool: frost_combat, tags: [cold, narrow], name: "눈사태 협곡", waves: [["frost_axeman:2", "frost_crossbowman:2"]], next: [fc2] }
+      fc2: { stage: 1, type: elite, pool: frost_elite, tags: [cold, narrow], name: "협곡 포대", waves: [["snow_gunner:1", "frost_axeman:2"]], next: [fc3] }
+      fc3: { stage: 1, type: shop, pool: frost_shop, name: "협곡 상인", next: [s2in] }
+      fd1: { stage: 1, type: combat, pool: frost_combat, tags: [cold, open], name: "설원 사냥터", waves: [["polar_bruiser:1", "frost_axeman:2"], ["ice_spider:3", "frost_stray:2"]], next: [fd2] }
+      fd2: { stage: 1, type: combat, pool: frost_combat, tags: [cold, open], name: "눈보라 들판", waves: [["blizzard_breeze:2", "polar_bruiser:1"]], next: [fd3] }
+      fd3: { stage: 1, type: shop, pool: frost_shop, name: "사냥꾼 상인", next: [s2in] }
+      # ---------------- 스테이지 2: 빙하 동굴
+      s2in: { stage: 2, type: combat, pool: frost_combat, tags: [cold], name: "빙하 동굴 입구", waves: [["frost_axeman:3", "ice_spider:2"]], next: [s2puz, s2eli] }
+      s2puz: { stage: 2, type: puzzle, pool: frost_puzzle, tags: [cold], name: "얼어붙은 장치", next: [s2rest] }
+      s2eli: { stage: 2, type: elite, pool: frost_elite, tags: [cold], name: "얼음 마녀의 둥지", waves: [["ice_witch:1", "frost_stray:3"]], next: [s2rest, s2black] }
+      s2black: { stage: 2, type: shop, pool: frost_shop, tags: [relic], name: "동굴 암시장", next: [s2rest] }
+      s2rest: { stage: 2, type: rest, pool: frost_rest, name: "따뜻한 온천", next: [s2def] }
+      s2def: { stage: 2, type: combat, pool: frost_combat, tags: [cold], name: "동굴 방어전", waves: [["frost_creeper:3", "ice_spider:3"], ["polar_bruiser:2", "frost_crossbowman:2"], ["blizzard_breeze:2", "frost_axeman:3"]], next: [fmini] }
+      fmini: { stage: 2, type: miniboss, pool: frost_miniboss, tags: [cold], name: "서리 수호자", next: [s3a] }
+      # ---------------- 스테이지 3: 얼음 왕관
+      s3a: { stage: 3, type: combat, pool: frost_combat, tags: [cold], name: "얼음 왕관 회랑", waves: [["snow_gunner:1", "frost_axeman:2", "frost_crossbowman:2"]], next: [s3b] }
+      s3b: { stage: 3, type: combat, pool: frost_combat, tags: [cold], name: "왕관 앞뜰", waves: [["polar_bruiser:2", "blizzard_breeze:1"], ["ice_witch:1", "frost_creeper:3"]], next: [s3shop] }
+      s3shop: { stage: 3, type: shop, pool: frost_shop, name: "왕관 앞 상인", next: [fboss] }
+      fboss: { stage: 3, type: boss, pool: frost_boss, tags: [cold], name: "얼음 왕관 — 서리 수호자", next: [] }

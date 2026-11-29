@@ -23,7 +23,7 @@ final class Balance {
     int relicPrice = 15;
     final Map<String, Integer> prices = new HashMap<>(Map.of(
             "apple", 6, "heal", 4, "arrows", 2, "repair", 5, "swift", 5, "strength", 8,
-            "life", 20, "life_black", 25));
+            "life", 20, "life_black", 25, "soup", 4, "cloak", 10));
 
     /** 항상 기본값에서 시작 → 키·섹션을 지우고 reload 해도 재시작과 같은 결과. */
     void load(@Nullable ConfigurationSection b) {

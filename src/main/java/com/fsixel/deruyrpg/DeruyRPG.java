@@ -33,6 +33,7 @@ public final class DeruyRPG extends JavaPlugin {
     private HudTask hud;
     private BossManager bosses;
     private com.fsixel.deruyrpg.dungeon.DungeonManager dungeons;
+    private com.fsixel.deruyrpg.general.General general;
 
     public static DeruyRPG get() {
         return instance;
@@ -73,6 +74,7 @@ public final class DeruyRPG extends JavaPlugin {
             dg.setExecutor(dungeons);
             dg.setTabCompleter(dungeons);
         }
+        general = new com.fsixel.deruyrpg.general.General(this); // 일반 모드 (허브·야생·파티·숙련도 등)
         hud = new HudTask(this);
         hud.runTaskTimer(this, HudTask.PERIOD, HudTask.PERIOD);
 
@@ -93,6 +95,7 @@ public final class DeruyRPG extends JavaPlugin {
     public HudTask hud() { return hud; }
     public BossManager bosses() { return bosses; }
     public com.fsixel.deruyrpg.dungeon.DungeonManager dungeons() { return dungeons; }
+    public com.fsixel.deruyrpg.general.General general() { return general; }
 
     /** /reload·종료 시 정리: 무기 해제 처리, 기절 해제, 연출·소환 엔티티 제거. */
     @Override
@@ -120,6 +123,13 @@ public final class DeruyRPG extends JavaPlugin {
                 dungeons.stopAll(); // 진행 중 던전 → 귀환·게임모드 복구
             } catch (Throwable t) {
                 getLogger().warning("던전 정리 오류: " + t);
+            }
+        }
+        if (general != null) {
+            try {
+                general.shutdown(); // 플레이어 데이터 동기 저장 (던전 반환품 포함 — 던전 정리 뒤)
+            } catch (Throwable t) {
+                getLogger().warning("일반 모드 정리 오류: " + t);
             }
         }
         if (bosses != null) {

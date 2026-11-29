@@ -103,7 +103,7 @@ public final class Damage {
      */
     public static boolean canHarm(Player attacker, LivingEntity target) {
         if (target.isDead() || target.equals(attacker)) return false;
-        if (target instanceof Player && !target.getWorld().getPVP()) return false;
+        if (target instanceof Player tp && !Targets.pvpPair.test(attacker, tp)) return false; // 월드 규칙 + 아레나
         DamageSource source = DamageSource.builder(DamageType.PLAYER_ATTACK)
                 .withCausingEntity(attacker)
                 .withDirectEntity(attacker)

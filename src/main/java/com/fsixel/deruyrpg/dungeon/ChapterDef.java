@@ -15,7 +15,8 @@ public record ChapterDef(
         String start,
         @Nullable String nextChapter,
         Map<Integer, Integer> stageRewards,
-        Map<String, RoundDef> rounds
+        Map<String, RoundDef> rounds,
+        boolean temperature
 ) {
     public @Nullable RoundDef round(String id) {
         return rounds.get(id);

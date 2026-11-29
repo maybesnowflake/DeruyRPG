@@ -47,16 +47,121 @@ final class DungeonContent implements Listener {
     private final DeruyRPG plugin;
     private final DungeonManager dm;
     private final NamespacedKey npcKey;
+    /** 던전 결정 아이템(값 = 판 id) · 던전에서 얻은 물건 표시 — 판 끝나면 회수 */
+    final NamespacedKey crystalKey, itemKey;
 
     DungeonContent(DeruyRPG plugin, DungeonManager dm) {
         this.plugin = plugin;
         this.dm = dm;
         this.npcKey = new NamespacedKey(plugin, "dungeon_npc");
+        this.crystalKey = new NamespacedKey(plugin, "dungeon_crystal");
+        this.itemKey = new NamespacedKey(plugin, "dungeon_item");
     }
 
-    // ================================================================== 에메랄드
+    // ================================================================== 던전 결정 (던전 전용 화폐)
 
-    /** 몹 처치 에메랄드: 스테이지가 높을수록 많이, 엘리트형 몹은 배율. */
+    /** 바닥에 떨어지는 결정 아이템. 주우면 잔액으로 바뀜. */
+    ItemStack crystal(Run run, int n) {
+        ItemStack it = new ItemStack(Material.AMETHYST_SHARD, Math.max(1, Math.min(64, n)));
+        ItemMeta m = it.getItemMeta();
+        m.displayName(Component.text("던전 결정", NamedTextColor.LIGHT_PURPLE).decoration(TextDecoration.ITALIC, false));
+        m.getPersistentDataContainer().set(crystalKey, PersistentDataType.INTEGER, run.id);
+        it.setItemMeta(m);
+        return it;
+    }
+
+    void addCrystals(Run run, UUID u, int n) {
+        if (n <= 0) return;
+        int total = run.crystals.merge(u, n, Integer::sum);
+        Player p = Bukkit.getPlayer(u);
+        if (p != null) {
+            p.sendActionBar(Component.text("던전 결정 +" + n + " (보유 " + total + ")", NamedTextColor.LIGHT_PURPLE));
+            p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.7f, 1.4f);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPickup(org.bukkit.event.entity.EntityPickupItemEvent e) {
+        ItemStack it = e.getItem().getItemStack();
+        Integer runId = it.hasItemMeta() ? it.getItemMeta().getPersistentDataContainer().get(crystalKey, PersistentDataType.INTEGER) : null;
+        if (runId == null) return;
+        e.setCancelled(true);
+        if (!(e.getEntity() instanceof Player p)) return;
+        Run run = dm.runOf(p);
+        if (run == null || run.id != runId || run.down.contains(p.getUniqueId())) return;
+        e.getItem().remove();
+        addCrystals(run, p.getUniqueId(), it.getAmount());
+    }
+
+    /** 던전에서 얻은 물건 표시 (상점 구매·이벤트 보상) → 판 끝나면 회수. */
+    ItemStack tagged(ItemStack it) {
+        ItemMeta m = it.getItemMeta();
+        if (m != null) {
+            m.getPersistentDataContainer().set(itemKey, PersistentDataType.BYTE, (byte) 1);
+            it.setItemMeta(m);
+        }
+        return it;
+    }
+
+    private boolean dungeonOnly(@Nullable ItemStack it) {
+        if (it == null || !it.hasItemMeta()) return false;
+        var pdc = it.getItemMeta().getPersistentDataContainer();
+        return pdc.has(itemKey) || pdc.has(crystalKey);
+    }
+
+    /** 던전 물건이면 null, 셜커 상자·꾸러미면 안의 던전 물건을 지운 사본. */
+    private @Nullable ItemStack clean(@Nullable ItemStack it) {
+        if (it == null) return null;
+        if (dungeonOnly(it)) return null;
+        if (!it.hasItemMeta()) return it;
+        ItemMeta m = it.getItemMeta();
+        boolean changed = false;
+        if (m instanceof org.bukkit.inventory.meta.BlockStateMeta bsm && bsm.getBlockState() instanceof org.bukkit.block.ShulkerBox box) {
+            ItemStack[] c = box.getInventory().getContents();
+            for (int i = 0; i < c.length; i++) {
+                ItemStack in = clean(c[i]);
+                if (in != c[i]) {
+                    c[i] = in;
+                    changed = true;
+                }
+            }
+            if (changed) {
+                box.getInventory().setContents(c);
+                bsm.setBlockState(box);
+            }
+        } else if (m instanceof org.bukkit.inventory.meta.BundleMeta bm && bm.hasItems()) {
+            List<ItemStack> kept = new ArrayList<>();
+            for (ItemStack in : bm.getItems()) {
+                ItemStack c2 = clean(in);
+                if (c2 != in) changed = true;
+                if (c2 != null) kept.add(c2);
+            }
+            if (changed) bm.setItems(kept);
+        }
+        if (!changed) return it;
+        ItemStack copy = it.clone();
+        copy.setItemMeta(m);
+        return copy;
+    }
+
+    /** 던전 전용 물건 회수 (인벤토리·갑옷·보조손·커서·엔더상자). */
+    void purge(Player p) {
+        var inv = p.getInventory();
+        ItemStack[] c = inv.getContents();
+        for (int i = 0; i < c.length; i++) {
+            ItemStack n = clean(c[i]);
+            if (n != c[i]) inv.setItem(i, n);
+        }
+        ItemStack cur = clean(p.getItemOnCursor());
+        if (cur != p.getItemOnCursor()) p.setItemOnCursor(cur);
+        var ec = p.getEnderChest();
+        for (int i = 0; i < ec.getSize(); i++) {
+            ItemStack n = clean(ec.getItem(i));
+            if (n != ec.getItem(i)) ec.setItem(i, n);
+        }
+    }
+
+    /** 몹 처치 결정 수: 스테이지가 높을수록 많이, 엘리트형 몹은 배율. */
     int emeraldsFor(Run run, @Nullable String customId) {
         int base = Math.max(1, run.stage) * dm.bal.emeraldPerStage;
         int mult = customId != null ? DungeonMobs.WORTH.getOrDefault(customId, 1) : 1;
@@ -139,16 +244,25 @@ final class DungeonContent implements Listener {
         REPAIR("장비 수리", Material.ANVIL, 1),
         SWIFT("신속 물약", Material.POTION, 1),
         STRENGTH("힘 물약", Material.BLAZE_POWDER, 2),
-        LIFE("목숨 +1 (최대 4)", Material.TOTEM_OF_UNDYING, 2);
+        LIFE("목숨 +1 (최대 4)", Material.TOTEM_OF_UNDYING, 2),
+        SOUP("따뜻한 수프 (체온 +40)", Material.MUSHROOM_STEW, 1, true),
+        CLOAK("방한 망토 (체온 감소 -30%, 이번 판)", Material.LEATHER_CHESTPLATE, 1, true);
 
         final String label;
         final Material icon;
         final int minStage;
+        /** 체온 챕터에서만 판매 */
+        final boolean cold;
 
         Ware(String label, Material icon, int minStage) {
+            this(label, icon, minStage, false);
+        }
+
+        Ware(String label, Material icon, int minStage, boolean cold) {
             this.label = label;
             this.icon = icon;
             this.minStage = minStage;
+            this.cold = cold;
         }
 
         String key() {
@@ -196,7 +310,7 @@ final class DungeonContent implements Listener {
 
     void startShop(Run run) {
         npc(run, front(run.round.spawn(), 3), relicShop(run) ? "암시장 상인" : "떠돌이 상인", true);
-        dm.hintAll(run, "상인을 우클릭해 거래 (에메랄드) — 준비되면 /dg next");
+        dm.hintAll(run, "상인을 우클릭해 거래 (던전 결정) — 준비되면 /dg next");
     }
 
     void openShop(Player p, Run run) {
@@ -214,12 +328,12 @@ final class DungeonContent implements Listener {
             }
         } else {
             for (Ware w : Ware.values()) {
-                if (run.stage < w.minStage) continue;
+                if (run.stage < w.minStage || (w.cold && !Temperature.enabled(run))) continue;
                 g.inv.setItem(slot, icon(w.icon, w.label, dm.bal.price(w.key())));
                 g.slots.put(slot++, "ware:" + w.name());
             }
         }
-        g.inv.setItem(22, icon(Material.EMERALD, "내 에메랄드: " + count(p, Material.EMERALD), -1));
+        g.inv.setItem(22, icon(Material.AMETHYST_SHARD, "내 던전 결정: " + run.crystals(p.getUniqueId()), -1));
         p.openInventory(g.inv);
     }
 
@@ -229,7 +343,7 @@ final class DungeonContent implements Listener {
         meta.displayName(Component.text(name, NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false));
         List<Component> l = new ArrayList<>();
         for (String s : lore) l.add(Component.text(s, NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false));
-        if (price >= 0) l.add(Component.text("가격: 에메랄드 " + price, NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false));
+        if (price >= 0) l.add(Component.text("가격: 던전 결정 " + price, NamedTextColor.LIGHT_PURPLE).decoration(TextDecoration.ITALIC, false));
         meta.lore(l);
         it.setItemMeta(meta);
         return it;
@@ -262,23 +376,20 @@ final class DungeonContent implements Listener {
             Ware w = Ware.valueOf(what.substring(5));
             buyWare(p, g.run, w, dm.bal.price(w.key()));
         }
-        p.getOpenInventory().getTopInventory().setItem(22, icon(Material.EMERALD, "내 에메랄드: " + count(p, Material.EMERALD), -1));
+        p.getOpenInventory().getTopInventory().setItem(22, icon(Material.AMETHYST_SHARD, "내 던전 결정: " + g.run.crystals(p.getUniqueId()), -1));
     }
 
+    /** 던전 결정 잔액에서 결제. */
     private boolean pay(Player p, int price) {
-        if (count(p, Material.EMERALD) < price) {
-            p.sendActionBar(Component.text("에메랄드가 부족합니다 (" + price + "개 필요)", NamedTextColor.RED));
+        Run run = dm.runOf(p);
+        if (run == null) return false;
+        int have = run.crystals(p.getUniqueId());
+        if (have < price) {
+            p.sendActionBar(Component.text("던전 결정이 부족합니다 (" + price + "개 필요, 보유 " + have + ")", NamedTextColor.RED));
             p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
             return false;
         }
-        var left = p.getInventory().removeItem(new ItemStack(Material.EMERALD, price));
-        if (!left.isEmpty()) { // 전액 차감 못 함 → 되돌리고 실패
-            int missing = 0;
-            for (ItemStack it : left.values()) missing += it.getAmount();
-            if (price - missing > 0) give(p, new ItemStack(Material.EMERALD, price - missing));
-            p.sendActionBar(Component.text("결제 실패 — 일반 에메랄드가 부족합니다", NamedTextColor.RED));
-            return false;
-        }
+        run.crystals.put(p.getUniqueId(), have - price);
         p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_YES, 1f, 1f);
         return true;
     }
@@ -294,18 +405,27 @@ final class DungeonContent implements Listener {
             p.sendActionBar(Component.text("목숨 +1 → " + run.lives(p.getUniqueId()), NamedTextColor.GREEN));
             return;
         }
+        if (w == Ware.CLOAK && run.cloak.contains(p.getUniqueId())) {
+            p.sendActionBar(Component.text("이미 방한 망토를 샀습니다", NamedTextColor.GRAY));
+            return;
+        }
         if (w == Ware.REPAIR && !needsRepair(p)) {
             p.sendActionBar(Component.text("수리할 장비가 없습니다", NamedTextColor.GRAY));
             return;
         }
         if (!pay(p, price)) return;
         switch (w) {
-            case APPLE -> give(p, new ItemStack(Material.GOLDEN_APPLE));
-            case HEAL -> give(p, potion(Material.SPLASH_POTION, PotionType.STRONG_HEALING));
-            case ARROWS -> give(p, new ItemStack(Material.ARROW, 16));
-            case SWIFT -> give(p, potion(Material.POTION, PotionType.LONG_SWIFTNESS));
-            case STRENGTH -> give(p, potion(Material.POTION, PotionType.STRENGTH));
+            case APPLE -> give(p, tagged(new ItemStack(Material.GOLDEN_APPLE)));
+            case HEAL -> give(p, tagged(potion(Material.SPLASH_POTION, PotionType.STRONG_HEALING)));
+            case ARROWS -> give(p, tagged(new ItemStack(Material.ARROW, 16)));
+            case SWIFT -> give(p, tagged(potion(Material.POTION, PotionType.LONG_SWIFTNESS)));
+            case STRENGTH -> give(p, tagged(potion(Material.POTION, PotionType.STRENGTH)));
             case REPAIR -> repair(p);
+            case SOUP -> give(p, tagged(dm.temperature.soup()));
+            case CLOAK -> {
+                run.cloak.add(p.getUniqueId());
+                p.sendActionBar(Component.text("방한 망토 — 이번 판 동안 체온이 덜 떨어집니다", NamedTextColor.AQUA));
+            }
             default -> {
             }
         }
@@ -567,12 +687,12 @@ final class DungeonContent implements Listener {
 
     private boolean finishEvent(Run run, boolean saved) {
         if (saved) {
-            dm.hintAll(run, "탐험가 구조 성공! 보급품: 황금 사과 1 + 에메랄드 " + (dm.bal.eventRewardPerStage * Math.max(1, run.stage)));
+            dm.hintAll(run, "탐험가 구조 성공! 보급품: 황금 사과 1 + 던전 결정 " + (dm.bal.eventRewardPerStage * Math.max(1, run.stage)));
             for (UUID u : run.aliveMembers()) {
                 Player p = Bukkit.getPlayer(u);
                 if (p == null) continue;
-                give(p, new ItemStack(Material.GOLDEN_APPLE));
-                give(p, new ItemStack(Material.EMERALD, dm.bal.eventRewardPerStage * Math.max(1, run.stage)));
+                give(p, tagged(new ItemStack(Material.GOLDEN_APPLE)));
+                addCrystals(run, u, dm.bal.eventRewardPerStage * Math.max(1, run.stage));
             }
         } else {
             dm.hintAll(run, "탐험가를 구하지 못했습니다... 길은 계속됩니다");
