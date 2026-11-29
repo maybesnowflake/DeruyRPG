@@ -33,9 +33,16 @@ final class DungeonMobs implements Listener {
             Map.entry("vine_zombie", 1), Map.entry("jungle_spider", 1), Map.entry("spore_shroom", 1),
             Map.entry("poison_sniper", 1), Map.entry("swamp_slime", 1), Map.entry("drowned_harpooner", 1),
             Map.entry("swamp_witch", 4), Map.entry("jungle_axeman", 1), Map.entry("jungle_crossbowman", 1),
-            Map.entry("jungle_shaman", 2), Map.entry("moss_boar", 2), Map.entry("creaking_warden", 4));
+            Map.entry("jungle_shaman", 2), Map.entry("moss_boar", 2), Map.entry("creaking_warden", 4),
+            // 챕터 2 서리 봉우리
+            Map.entry("frost_creeper", 1), Map.entry("frost_stray", 1), Map.entry("blizzard_breeze", 2), Map.entry("ice_spider", 1),
+            Map.entry("polar_bruiser", 2), Map.entry("frost_axeman", 1), Map.entry("frost_crossbowman", 1),
+            Map.entry("snow_gunner", 4), Map.entry("ice_witch", 4));
 
     private final DeruyRPG plugin;
+    /** 체온 감소 (Temperature.chill, 체온 챕터가 아니면 무시) */
+    java.util.function.BiConsumer<Player, Double> chill = (p, d) -> {
+    };
     private final NamespacedKey key;
     /** 몹 → 다음 능력 사용 가능 틱 */
     private final Map<UUID, Long> nextSkill = new HashMap<>();
@@ -123,6 +130,47 @@ final class DungeonMobs implements Listener {
                 c.setHealth(60);
                 yield named(c, "Creaking 파수꾼");
             }
+            // ---------------- 챕터 2 서리 봉우리
+            case "frost_creeper" -> named(at.getWorld().spawn(at, Creeper.class), "얼음 크리퍼");
+            case "frost_stray" -> {
+                Stray st = at.getWorld().spawn(at, Stray.class);
+                st.getEquipment().setHelmet(leather(Material.LEATHER_HELMET, Color.fromRGB(0xBFE3FF)));
+                st.getEquipment().setHelmetDropChance(0);
+                yield named(st, "서리 해골");
+            }
+            case "blizzard_breeze" -> named(at.getWorld().spawn(at, Breeze.class), "눈보라 정령");
+            case "ice_spider" -> named(at.getWorld().spawn(at, CaveSpider.class), "얼음 거미");
+            case "polar_bruiser" -> {
+                PolarBear b = at.getWorld().spawn(at, PolarBear.class);
+                attr(b, Attribute.MAX_HEALTH, 40);
+                b.setHealth(40);
+                yield named(b, "동굴 북극곰");
+            }
+            case "frost_axeman" -> {
+                Vindicator v = at.getWorld().spawn(at, Vindicator.class);
+                v.getEquipment().setItemInMainHand(new ItemStack(Material.IRON_AXE));
+                v.getEquipment().setChestplate(leather(Material.LEATHER_CHESTPLATE, Color.fromRGB(0xE8F4FF)));
+                dropNothing(v.getEquipment());
+                yield named(v, "서리 우민 도끼병");
+            }
+            case "frost_crossbowman" -> {
+                Pillager pl = at.getWorld().spawn(at, Pillager.class);
+                pl.getEquipment().setChestplate(leather(Material.LEATHER_CHESTPLATE, Color.fromRGB(0xE8F4FF)));
+                dropNothing(pl.getEquipment());
+                yield named(pl, "서리 우민 쇠뇌병");
+            }
+            case "snow_gunner" -> {
+                Snowman sn = at.getWorld().spawn(at, Snowman.class);
+                attr(sn, Attribute.MAX_HEALTH, 50);
+                sn.setHealth(50);
+                yield named(sn, "눈사람 포병");
+            }
+            case "ice_witch" -> {
+                Witch w = at.getWorld().spawn(at, Witch.class);
+                attr(w, Attribute.MAX_HEALTH, 45);
+                w.setHealth(45);
+                yield named(w, "얼음 마녀");
+            }
             default -> null;
         };
         if (le == null) return null;
@@ -190,6 +238,10 @@ final class DungeonMobs implements Listener {
             if (type.equals("drowned_harpooner") && m.isInWater()) {
                 m.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 15, 1, false, false));
             }
+            if ((type.equals("polar_bruiser") || type.equals("snow_gunner")) && !(m.getTarget() instanceof Player)) {
+                Player near = nearestPlayer(m, 16); // 원래 적대적이지 않은 몹 → 직접 겨냥
+                if (near != null) m.setTarget(near);
+            }
             LivingEntity target = m.getTarget();
             if (!(target instanceof Player p) || p.getGameMode() == GameMode.SPECTATOR) continue;
             if (tick < nextSkill.getOrDefault(id, 0L)) continue;
@@ -216,6 +268,21 @@ final class DungeonMobs implements Listener {
                     if (d < 4 || d > 14) continue;
                     windup(m, Sound.ENTITY_HOGLIN_ANGRY, Particle.CLOUD, 15, () -> charge(m, p));
                     nextSkill.put(id, tick + 120);
+                }
+                case "polar_bruiser" -> {
+                    if (d > 4) continue;
+                    windup(m, Sound.ENTITY_POLAR_BEAR_WARNING, Particle.SNOWFLAKE, 20, () -> slam(m, 3.2, 6));
+                    nextSkill.put(id, tick + 100);
+                }
+                case "snow_gunner" -> {
+                    if (d > 18) continue;
+                    barrage(m, p.getLocation());
+                    nextSkill.put(id, tick + 70);
+                }
+                case "ice_witch" -> {
+                    if (d > 14) continue;
+                    windup(m, Sound.ENTITY_WITCH_CELEBRATE, Particle.SNOWFLAKE, 16, () -> iceArmor(m));
+                    nextSkill.put(id, tick + 200);
                 }
                 default -> nextSkill.put(id, Long.MAX_VALUE);
             }
@@ -299,12 +366,104 @@ final class DungeonMobs implements Listener {
         }, 12);
     }
 
+    private static @Nullable Player nearestPlayer(Mob m, double r) {
+        Player best = null;
+        double bd = r * r;
+        for (Player p : m.getWorld().getPlayers()) {
+            if (p.getGameMode() == GameMode.SPECTATOR || p.getGameMode() == GameMode.CREATIVE) continue;
+            double d = p.getLocation().distanceSquared(m.getLocation());
+            if (d < bd) {
+                bd = d;
+                best = p;
+            }
+        }
+        return best;
+    }
+
+    /** 북극곰: 일어서기(예고) 후 앞발 내려찍기 범위. */
+    private void slam(Mob m, double r, double dmg) {
+        Location c = m.getLocation();
+        c.getWorld().playSound(c, Sound.ENTITY_POLAR_BEAR_HURT, 1.2f, 0.6f);
+        c.getWorld().spawnParticle(Particle.BLOCK, c.clone().add(0, 0.2, 0), 40, r / 2, 0.1, r / 2, Material.SNOW_BLOCK.createBlockData());
+        for (Player p : c.getWorld().getPlayers()) {
+            if (p.getGameMode() == GameMode.SPECTATOR || p.getLocation().distanceSquared(c) > r * r) continue;
+            p.damage(dmg, m);
+        }
+    }
+
+    /** 눈사람 포병: 목표 지점에 눈송이 원 예고(1초) → 그 자리 범위 피해 + 체온 감소. */
+    private void barrage(Mob m, Location target) {
+        Location at = target.clone();
+        m.getWorld().playSound(m.getLocation(), Sound.ENTITY_SNOW_GOLEM_SHOOT, 1.2f, 0.7f);
+        new org.bukkit.scheduler.BukkitRunnable() {
+            int t;
+
+            @Override
+            public void run() {
+                if (!m.isValid() || m.isDead()) {
+                    cancel();
+                    return;
+                }
+                for (int i = 0; i < 16; i++) {
+                    double a = i * Math.PI / 8;
+                    at.getWorld().spawnParticle(Particle.SNOWFLAKE, at.clone().add(Math.cos(a) * 2, 0.2, Math.sin(a) * 2), 1, 0, 0, 0, 0);
+                }
+                if (++t >= 20) {
+                    cancel();
+                    at.getWorld().playSound(at, Sound.BLOCK_SNOW_BREAK, 1.4f, 0.6f);
+                    at.getWorld().spawnParticle(Particle.BLOCK, at.clone().add(0, 0.5, 0), 40, 1.2, 0.4, 1.2, Material.SNOW_BLOCK.createBlockData());
+                    for (Player p : at.getWorld().getPlayers()) {
+                        if (p.getGameMode() == GameMode.SPECTATOR || p.getLocation().distanceSquared(at) > 4) continue;
+                        p.damage(5, m);
+                        chill.accept(p, 8.0);
+                    }
+                }
+            }
+        }.runTaskTimer(plugin, 1, 1);
+    }
+
+    /** 얼음 마녀: 주변 아군 몹에 얼음 갑옷(흡수 2칸). */
+    private void iceArmor(Mob m) {
+        for (Entity e : m.getNearbyEntities(8, 4, 8)) {
+            if (e instanceof Mob ally && idOf(ally) != null) {
+                ally.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 200, 0));
+                ally.getWorld().spawnParticle(Particle.SNOWFLAKE, ally.getLocation().add(0, 1.2, 0), 10, 0.3, 0.4, 0.3, 0);
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ 이벤트
+
+    /** 얼음 크리퍼: 폭발 대신 서리 폭발 (블록 파괴 없음, 반경 3 구속 + 체온 -25, 불 끔). */
+    @EventHandler(ignoreCancelled = true)
+    public void onPrime(ExplosionPrimeEvent e) {
+        if (!"frost_creeper".equals(idOf(e.getEntity()))) return;
+        e.setCancelled(true);
+        Location c = e.getEntity().getLocation();
+        c.getWorld().playSound(c, Sound.BLOCK_GLASS_BREAK, 1.5f, 0.6f);
+        c.getWorld().spawnParticle(Particle.SNOWFLAKE, c.clone().add(0, 1, 0), 80, 1.5, 1, 1.5, 0.05);
+        for (Player p : c.getWorld().getPlayers()) {
+            if (p.getGameMode() == GameMode.SPECTATOR || p.getLocation().distanceSquared(c) > 9) continue;
+            p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 1));
+            p.setFireTicks(0);
+            p.damage(4, e.getEntity());
+            chill.accept(p, 25.0);
+        }
+        if (e.getEntity() instanceof LivingEntity le) le.setHealth(0);
+        else e.getEntity().remove();
+    }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onHit(EntityDamageByEntityEvent e) {
         if (!(e.getEntity() instanceof Player p)) return;
         Entity d = e.getDamager();
+        if ("ice_spider".equals(idOf(d))) { // 독 대신 구속
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                p.removePotionEffect(PotionEffectType.POISON);
+                p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40, 1));
+            });
+        }
+
         if ("vine_zombie".equals(idOf(d))) {
             long now = tick;
             if (rootGrace.getOrDefault(p.getUniqueId(), 0L) <= now && !p.hasPotionEffect(PotionEffectType.SLOWNESS)) {
@@ -313,6 +472,17 @@ final class DungeonMobs implements Listener {
                 p.getWorld().spawnParticle(Particle.BLOCK, p.getLocation().add(0, 0.3, 0), 10, 0.3, 0.1, 0.3, Material.VINE.createBlockData());
             }
         }
+    }
+
+    /** 눈보라 정령의 바람 돌격은 피해 이벤트가 없을 수 있어 착탄 시점에 체온 감소 (맞은 자리 2.5칸). */
+    @EventHandler(ignoreCancelled = true)
+    public void onBlizzard(ProjectileHitEvent e) {
+        if (!(e.getEntity().getShooter() instanceof Entity sh) || !"blizzard_breeze".equals(idOf(sh))) return;
+        Location c = e.getEntity().getLocation();
+        for (Player p : c.getWorld().getPlayers()) {
+            if (p.getLocation().distanceSquared(c) <= 6.25) chill.accept(p, 10.0);
+        }
+        c.getWorld().spawnParticle(Particle.SNOWFLAKE, c, 20, 0.8, 0.5, 0.8, 0.02);
     }
 
     @EventHandler(ignoreCancelled = true)

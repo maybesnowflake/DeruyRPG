@@ -66,6 +66,13 @@ final class Run {
     /** 라운드 종류(BOSS/MINIBOSS) → 클리어까지 걸린 초 */
     final Map<String, Long> roundSeconds = new HashMap<>();
 
+    // ---- 체온 (Temperature, temperature 챕터만)
+    final Map<UUID, Double> temp = new HashMap<>();
+    final Map<UUID, Long> tempGrace = new HashMap<>();
+    final Set<String> coldSeen = new HashSet<>();
+    final Set<Integer> warmerStages = new HashSet<>();
+    final Set<UUID> cloak = new HashSet<>();
+
     // ---- 던전 화폐: 던전 결정 (판별 잔액, 판 끝나면 소멸)
     final Map<UUID, Integer> crystals = new HashMap<>();
 

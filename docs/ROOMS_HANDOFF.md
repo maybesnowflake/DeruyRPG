@@ -66,3 +66,9 @@ DeruyRPG 저장소(maybesnowflake/DeruyRPG) feature/dungeon 브랜치에서 정�
 
 ## 서버 적용
 `out/rooms/*` → `plugins/DeruyRPG/rooms/` 복사 → `/dg reload` → `/dg rooms` → `/dg setreturn` → `/dg start jungle`
+
+## 챕터 2 서리 봉우리 방 (2026-11-29 추가, 플러그인 준비 완료)
+풀 이름이 정글과 다름 (섞이지 않게): `frost_camp 1 · frost_combat 10+ · frost_elite 3 · frost_puzzle 3 · frost_shop 3 · frost_rest 1 · frost_miniboss 1 · frost_boss 1`
+- 태그: 무기별 길 `vertical`(빙벽) · `water`(얼음 호수) · `narrow`(눈사태 협곡) · `open`(설원 사냥터) + 추운 방은 dungeon.yml 에서 `cold`
+- **필수 계약: cold 전투 방마다 불 켜진 모닥불 1개 이상** (체온 회복 지점, 4칸 안에서 회복). 보스방은 모닥불 기둥 4개
+- 보스방 조건: 반경 ≥ 16 평지, 천장 ≥ 14, 가장자리 얼음물 링 (docs/CHAPTER2_FROST.md)

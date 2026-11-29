@@ -244,16 +244,25 @@ final class DungeonContent implements Listener {
         REPAIR("장비 수리", Material.ANVIL, 1),
         SWIFT("신속 물약", Material.POTION, 1),
         STRENGTH("힘 물약", Material.BLAZE_POWDER, 2),
-        LIFE("목숨 +1 (최대 4)", Material.TOTEM_OF_UNDYING, 2);
+        LIFE("목숨 +1 (최대 4)", Material.TOTEM_OF_UNDYING, 2),
+        SOUP("따뜻한 수프 (체온 +40)", Material.MUSHROOM_STEW, 1, true),
+        CLOAK("방한 망토 (체온 감소 -30%, 이번 판)", Material.LEATHER_CHESTPLATE, 1, true);
 
         final String label;
         final Material icon;
         final int minStage;
+        /** 체온 챕터에서만 판매 */
+        final boolean cold;
 
         Ware(String label, Material icon, int minStage) {
+            this(label, icon, minStage, false);
+        }
+
+        Ware(String label, Material icon, int minStage, boolean cold) {
             this.label = label;
             this.icon = icon;
             this.minStage = minStage;
+            this.cold = cold;
         }
 
         String key() {
@@ -319,7 +328,7 @@ final class DungeonContent implements Listener {
             }
         } else {
             for (Ware w : Ware.values()) {
-                if (run.stage < w.minStage) continue;
+                if (run.stage < w.minStage || (w.cold && !Temperature.enabled(run))) continue;
                 g.inv.setItem(slot, icon(w.icon, w.label, dm.bal.price(w.key())));
                 g.slots.put(slot++, "ware:" + w.name());
             }
@@ -396,6 +405,10 @@ final class DungeonContent implements Listener {
             p.sendActionBar(Component.text("목숨 +1 → " + run.lives(p.getUniqueId()), NamedTextColor.GREEN));
             return;
         }
+        if (w == Ware.CLOAK && run.cloak.contains(p.getUniqueId())) {
+            p.sendActionBar(Component.text("이미 방한 망토를 샀습니다", NamedTextColor.GRAY));
+            return;
+        }
         if (w == Ware.REPAIR && !needsRepair(p)) {
             p.sendActionBar(Component.text("수리할 장비가 없습니다", NamedTextColor.GRAY));
             return;
@@ -408,6 +421,11 @@ final class DungeonContent implements Listener {
             case SWIFT -> give(p, tagged(potion(Material.POTION, PotionType.LONG_SWIFTNESS)));
             case STRENGTH -> give(p, tagged(potion(Material.POTION, PotionType.STRENGTH)));
             case REPAIR -> repair(p);
+            case SOUP -> give(p, tagged(dm.temperature.soup()));
+            case CLOAK -> {
+                run.cloak.add(p.getUniqueId());
+                p.sendActionBar(Component.text("방한 망토 — 이번 판 동안 체온이 덜 떨어집니다", NamedTextColor.AQUA));
+            }
             default -> {
             }
         }

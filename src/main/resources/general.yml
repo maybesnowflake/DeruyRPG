@@ -33,6 +33,7 @@ rewards:                 # 챕터 클리어 보상 (강화 재료 = 챕터 정�
   no-death-bonus: 1
   essence:               # 챕터 id → 정수 이름
     jungle: "이끼 정수"
+    frost: "서리 정수"
 
 mastery:
   xp-per-kill: 1

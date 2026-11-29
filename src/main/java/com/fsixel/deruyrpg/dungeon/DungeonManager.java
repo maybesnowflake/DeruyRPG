@@ -78,6 +78,8 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
     private RunLog runLog;
     private final NamespacedKey modeKey;
     private DungeonContent content;
+    Temperature temperature;
+    private int tickCount;
 
     public DungeonManager(DeruyRPG plugin) {
         this.plugin = plugin;
@@ -95,6 +97,9 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
         this.content = new DungeonContent(plugin, this);
         plugin.getServer().getPluginManager().registerEvents(dmobs, plugin);
         plugin.getServer().getPluginManager().registerEvents(content, plugin);
+        this.temperature = new Temperature(plugin, this);
+        plugin.getServer().getPluginManager().registerEvents(temperature, plugin);
+        dmobs.chill = temperature::chill;
     }
 
     // ================================================================== 설정
@@ -151,7 +156,7 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
             }
             String next = c.getString("next-chapter", "");
             chapters.put(cid, new ChapterDef(cid, c.getString("name", cid), c.getString("start", ""),
-                    next == null || next.isBlank() ? null : next, rewards, rounds));
+                    next == null || next.isBlank() ? null : next, rewards, rounds, c.getBoolean("temperature", false)));
         }
     }
 
@@ -474,6 +479,7 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
                     Component.text("스테이지 " + r.stage() + " · " + r.type().label, NamedTextColor.GRAY)));
         }
         statusLine(run);
+        temperature.onEnterRound(run, r);
         switch (r.type()) {
             case COMBAT -> {
                 // 전투 라운드 일부가 특별 이벤트로 (스테이지당 최대 1번, 재도전 때도 같은 결과)
@@ -674,6 +680,7 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
     // ================================================================== 진행 검사
 
     private void tick() {
+        tickCount++;
         long now = System.currentTimeMillis();
         for (Run run : new ArrayList<>(runs.values())) {
             if (run.phase == Run.Phase.VOTE) {
@@ -699,6 +706,7 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
             if (run.phase != Run.Phase.ROUND) continue;
             RoundDef r = run.round;
             content.relicTick(run, now);
+            temperature.tick(run, now, tickCount % 4 == 0);
             if (run.event != null) { // 특별 이벤트 진행 중
                 if (content.eventTick(run)) {
                     clearMobs(run);
@@ -798,6 +806,7 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
 
     private void revive(Run run, UUID u, boolean teleport) {
         run.down.remove(u);
+        temperature.onRevive(run, u);
         Player p = Bukkit.getPlayer(u);
         if (p == null) return;
         GameMode gm = run.originalMode.getOrDefault(u, GameMode.SURVIVAL);
@@ -969,6 +978,10 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
 
     @Nullable Run runOf(Player p) {
         return byPlayer.get(p.getUniqueId());
+    }
+
+    ItemStack tagItem(ItemStack it) {
+        return content.tagged(it);
     }
 
     void hintAll(Run run, String msg) {
