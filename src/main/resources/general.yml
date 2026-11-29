@@ -25,7 +25,7 @@ party:
 
 dungeon:
   max-concurrent: 2      # 동시에 도는 던전 판 수 (넘치면 대기열)
-  # 반입 금지: 입장 시 개인 임시 보관 → 귀환 때 반환
+  # 반입 금지 = 던전 안에서 사용 금지 (인벤토리엔 그대로, 먹기·던지기·토템 발동 막힘). 던전 상점 물품은 사용 가능
   banned-items: [GOLDEN_APPLE, ENCHANTED_GOLDEN_APPLE, POTION, SPLASH_POTION, LINGERING_POTION, TOTEM_OF_UNDYING, ENDER_PEARL, CHORUS_FRUIT]
 
 rewards:                 # 챕터 클리어 보상 (강화 재료 = 챕터 정수)

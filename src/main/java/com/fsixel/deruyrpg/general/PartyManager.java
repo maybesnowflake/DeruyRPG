@@ -268,7 +268,13 @@ final class PartyManager implements Listener, CommandExecutor, TabCompleter {
                     return true;
                 }
                 boolean now = party.ready.add(p.getUniqueId());
-                if (!now) party.ready.remove(p.getUniqueId());
+                if (!now) {
+                    party.ready.remove(p.getUniqueId());
+                    if (g.queue.ticketOf(party.id) != null) { // 준비 취소 = 입장 동의 철회
+                        g.queue.cancel(party.id);
+                        party.broadcast(General.msg("[파티] " + p.getName() + " 준비 취소 — 던전 대기열에서 빠졌습니다", NamedTextColor.YELLOW));
+                    }
+                }
                 party.broadcast(General.msg("[파티] " + p.getName() + (now ? " 준비 완료" : " 준비 취소") + " (" + party.ready.size() + "/" + party.members.size() + ")", NamedTextColor.AQUA));
             }
             case "dungeon" -> {

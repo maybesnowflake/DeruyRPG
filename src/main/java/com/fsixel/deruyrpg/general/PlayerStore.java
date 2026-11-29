@@ -148,7 +148,10 @@ public final class PlayerStore implements Listener {
             Data d = cache.get(id);
             if (d == null) return;
             save(d, true);
-            if (Bukkit.getPlayer(id) == null) cache.remove(id);
+            // 쓰기가 끝난 뒤에야 캐시에서 뺌 (그 전에 재접속하면 캐시의 최신 데이터를 그대로 씀)
+            writer.execute(() -> Bukkit.getScheduler().runTask(plugin, () -> {
+                if (Bukkit.getPlayer(id) == null && !d.dirty) cache.remove(id, d);
+            }));
         });
     }
 
@@ -173,6 +176,11 @@ public final class PlayerStore implements Listener {
 
     public void saveDirty(boolean async) {
         for (Data d : cache.values()) save(d, async);
+    }
+
+    /** 다른 파일 쓰기도 같은 순서 보장 줄에 (예: ranks.yml). */
+    void write(Runnable r) {
+        writer.execute(r);
     }
 
     /** 서버 종료: 전부 동기 저장. */

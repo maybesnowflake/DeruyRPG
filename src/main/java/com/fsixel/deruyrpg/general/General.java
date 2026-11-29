@@ -43,6 +43,7 @@ public final class General implements DungeonHooks {
     final Forge forge;
     final Quests quests;
     final Ranks ranks;
+    final BannedUse banned;
 
     public General(DeruyRPG plugin) {
         this.plugin = plugin;
@@ -60,7 +61,8 @@ public final class General implements DungeonHooks {
         this.forge = new Forge(this);
         this.quests = new Quests(this);
         this.ranks = new Ranks(this);
-        for (Listener l : List.of(store, worlds, storage, parties, mastery, forge, quests, ranks)) {
+        this.banned = new BannedUse(this);
+        for (Listener l : List.of(store, worlds, storage, parties, mastery, forge, quests, ranks, banned)) {
             plugin.getServer().getPluginManager().registerEvents(l, plugin);
         }
         command("hub", worlds);
@@ -150,49 +152,15 @@ public final class General implements DungeonHooks {
         return worlds.hubSpawn();
     }
 
-    /** 반입 금지 물품 → 던전 임시 보관 (플레이어 데이터, 서버가 꺼져도 유지). */
+    /**
+     * 반입 금지 물품(회복 소모품 등)은 옮기지 않고 그대로 두되 던전 안에서 사용 금지 (BannedUse).
+     * 인벤토리를 옮기면 서버 중단 시 복사·유실 창이 생기므로, 사용만 막는 방식.
+     */
     @Override
     public void beforeEnter(Player p) {
-        Set<Material> banned = new HashSet<>();
-        for (String s : cfg.getStringList("dungeon.banned-items")) {
-            Material m = Material.matchMaterial(s);
-            if (m != null) banned.add(m);
-        }
-        PlayerStore.Data d = store.get(p.getUniqueId());
-        List<ItemStack> stash = new ArrayList<>(Arrays.asList(d.items("dungeon-stash", 256)));
-        stash.removeIf(Objects::isNull);
-        var inv = p.getInventory();
-        ItemStack[] c = inv.getContents();
-        int moved = 0;
-        for (int i = 0; i < c.length; i++) {
-            ItemStack it = c[i];
-            if (it != null && banned.contains(it.getType())) {
-                stash.add(it.clone());
-                inv.setItem(i, null);
-                moved += it.getAmount();
-            }
-        }
-        if (moved > 0) {
-            d.setItems("dungeon-stash", stash.toArray(new ItemStack[0]));
-            store.saveDirty(true);
-            p.sendMessage(msg("[던전] 반입 금지 물품 " + moved + "개를 맡겼습니다 (회복 소모품 등) — 귀환하면 돌려받습니다", NamedTextColor.GRAY));
-        }
-    }
-
-    @Override
-    public void afterLeave(Player p) {
-        PlayerStore.Data d = store.get(p.getUniqueId());
-        ItemStack[] stash = d.items("dungeon-stash", 256);
         int n = 0;
-        for (ItemStack it : stash) {
-            if (it == null) continue;
-            give(p, it);
-            n += it.getAmount();
-        }
-        if (n > 0) {
-            d.set("dungeon-stash", null);
-            p.sendMessage(msg("[던전] 맡긴 물품 " + n + "개를 돌려받았습니다", NamedTextColor.GRAY));
-        }
+        for (ItemStack it : p.getInventory().getContents()) if (banned.isBanned(it)) n += it.getAmount();
+        if (n > 0) p.sendMessage(msg("[던전] 가져온 회복 소모품 " + n + "개는 던전 안에서 쓸 수 없습니다 (던전 상점 물품만 사용 가능)", NamedTextColor.GRAY));
     }
 
     @Override

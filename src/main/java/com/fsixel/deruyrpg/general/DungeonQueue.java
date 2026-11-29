@@ -70,7 +70,7 @@ final class DungeonQueue {
             Ticket t = queue.poll();
             Party party = g.parties.byId(t.partyId());
             if (party == null) continue;
-            String why = g.parties.checkReady(party, false);
+            String why = g.parties.checkReady(party, true); // 전송 직전 재확인 (접속·허브·준비)
             if (why != null) {
                 party.broadcast(General.msg("[던전] 입장 취소: " + why, NamedTextColor.RED));
                 continue;

@@ -68,13 +68,11 @@ final class Ranks implements Listener, CommandExecutor, TabCompleter {
 
     private void save() {
         String text = yml.saveToString();
-        Bukkit.getScheduler().runTaskAsynchronously(g.plugin, () -> {
-            synchronized (this) {
-                try {
-                    java.nio.file.Files.writeString(file.toPath(), text);
-                } catch (IOException e) {
-                    g.plugin.getLogger().warning("ranks.yml 저장 실패: " + e);
-                }
+        g.store.write(() -> { // 단일 쓰기 줄 → 스냅샷 순서대로 기록
+            try {
+                java.nio.file.Files.writeString(file.toPath(), text);
+            } catch (IOException e) {
+                g.plugin.getLogger().warning("ranks.yml 저장 실패: " + e);
             }
         });
     }

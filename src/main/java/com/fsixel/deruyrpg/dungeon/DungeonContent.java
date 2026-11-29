@@ -109,14 +109,56 @@ final class DungeonContent implements Listener {
         return pdc.has(itemKey) || pdc.has(crystalKey);
     }
 
+    /** 던전 물건이면 null, 셜커 상자·꾸러미면 안의 던전 물건을 지운 사본. */
+    private @Nullable ItemStack clean(@Nullable ItemStack it) {
+        if (it == null) return null;
+        if (dungeonOnly(it)) return null;
+        if (!it.hasItemMeta()) return it;
+        ItemMeta m = it.getItemMeta();
+        boolean changed = false;
+        if (m instanceof org.bukkit.inventory.meta.BlockStateMeta bsm && bsm.getBlockState() instanceof org.bukkit.block.ShulkerBox box) {
+            ItemStack[] c = box.getInventory().getContents();
+            for (int i = 0; i < c.length; i++) {
+                ItemStack in = clean(c[i]);
+                if (in != c[i]) {
+                    c[i] = in;
+                    changed = true;
+                }
+            }
+            if (changed) {
+                box.getInventory().setContents(c);
+                bsm.setBlockState(box);
+            }
+        } else if (m instanceof org.bukkit.inventory.meta.BundleMeta bm && bm.hasItems()) {
+            List<ItemStack> kept = new ArrayList<>();
+            for (ItemStack in : bm.getItems()) {
+                ItemStack c2 = clean(in);
+                if (c2 != in) changed = true;
+                if (c2 != null) kept.add(c2);
+            }
+            if (changed) bm.setItems(kept);
+        }
+        if (!changed) return it;
+        ItemStack copy = it.clone();
+        copy.setItemMeta(m);
+        return copy;
+    }
+
     /** 던전 전용 물건 회수 (인벤토리·갑옷·보조손·커서·엔더상자). */
     void purge(Player p) {
         var inv = p.getInventory();
         ItemStack[] c = inv.getContents();
-        for (int i = 0; i < c.length; i++) if (dungeonOnly(c[i])) inv.setItem(i, null);
-        if (dungeonOnly(p.getItemOnCursor())) p.setItemOnCursor(null);
+        for (int i = 0; i < c.length; i++) {
+            ItemStack n = clean(c[i]);
+            if (n != c[i]) inv.setItem(i, n);
+        }
+        ItemStack cur = clean(p.getItemOnCursor());
+        if (cur != p.getItemOnCursor()) p.setItemOnCursor(cur);
         var ec = p.getEnderChest();
-        for (int i = 0; i < ec.getSize(); i++) if (dungeonOnly(ec.getItem(i))) ec.setItem(i, null);
+        for (int i = 0; i < ec.getSize(); i++) {
+            ItemStack n = clean(ec.getItem(i));
+            if (n != ec.getItem(i)) ec.setItem(i, n);
+        }
     }
 
     /** 몹 처치 결정 수: 스테이지가 높을수록 많이, 엘리트형 몹은 배율. */

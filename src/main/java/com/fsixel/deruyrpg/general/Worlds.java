@@ -120,7 +120,7 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
         p.sendMessage(General.msg("야생으로 이동할 곳을 찾는 중...", NamedTextColor.GRAY));
         findSafe(wild, 0, loc -> {
             searching.remove(p.getUniqueId());
-            if (!p.isOnline()) return;
+            if (!p.isOnline() || g.inDungeon(p)) return; // 찾는 사이 던전에 들어갔으면 취소
             if (loc == null) {
                 p.sendMessage(General.msg("안전한 곳을 못 찾았습니다 — 다시 시도해 주세요", NamedTextColor.RED));
                 wildCd.remove(p.getUniqueId());
@@ -180,6 +180,12 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
     public void onPotion(PotionSplashEvent e) {
         if (!(e.getPotion().getShooter() instanceof Player a) || pvp(e.getEntity().getWorld())) return;
         for (LivingEntity le : e.getAffectedEntities()) if (le instanceof Player p && !p.equals(a)) e.setIntensity(le, 0);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onCloud(AreaEffectCloudApplyEvent e) {
+        if (!(e.getEntity().getSource() instanceof Player a) || pvp(e.getEntity().getWorld())) return;
+        e.getAffectedEntities().removeIf(le -> le instanceof Player p && !p.equals(a));
     }
 
     // ================================================================== 허브 보호

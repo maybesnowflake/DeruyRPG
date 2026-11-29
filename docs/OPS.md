@@ -40,6 +40,6 @@
 
 - 처음 설정: 허브 위치에서 `/hub set` → `/dg setreturn` 생략 가능(던전 귀환 = 허브 스폰)
 - 던전 신청 흐름: 파티원 전원 허브에서 `/party ready` → 파티장 `/party dungeon jungle` → 대기열(동시 `dungeon.max-concurrent`판) → 입장
-- 던전 화폐: 던전 결정(판 안에서만, 끝나면 소멸). 반입 금지 물품은 입장 시 맡기고 귀환 때 돌려받음
-- 데이터: `plugins/DeruyRPG/players/<uuid>.yml` (보관함·숙련도·의뢰·칭호·던전 임시 보관), `ranks.yml`
+- 던전 화폐: 던전 결정(판 안에서만, 끝나면 소멸). 밖에서 가져온 회복 소모품은 던전 안에서 사용 금지 (상점 물품만)
+- 데이터: `plugins/DeruyRPG/players/<uuid>.yml` (보관함·숙련도·의뢰·칭호), `ranks.yml`
 - 새 시즌: `ranks.balance-version` 올리면 랭킹 새로 시작 (이전 기록은 보존)
