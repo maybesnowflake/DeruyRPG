@@ -109,6 +109,31 @@ final class Ranks implements Listener, CommandExecutor, TabCompleter {
         }
     }
 
+    /** 아레나 레이팅 순위표 (ranks.yml arena.<버전>.<uuid> = {name, rating}). */
+    void arenaRecord(UUID u, int rating) {
+        String path = "arena." + ver() + "." + u;
+        yml.set(path + ".name", Bukkit.getOfflinePlayer(u).getName());
+        yml.set(path + ".rating", rating);
+        save();
+        Player p = Bukkit.getPlayer(u);
+        if (p != null && rating >= 1200) unlock(p, "arena_1200", "결투가");
+    }
+
+    void arenaTop(CommandSender s) {
+        ConfigurationSection sec = yml.getConfigurationSection("arena." + ver());
+        s.sendMessage(General.msg("── 아레나 레이팅 (" + ver() + ") ──", NamedTextColor.GOLD));
+        if (sec == null) {
+            s.sendMessage(General.msg(" 기록 없음", NamedTextColor.GRAY));
+            return;
+        }
+        List<String> ids = new ArrayList<>(sec.getKeys(false));
+        ids.sort((x, y) -> Integer.compare(sec.getInt(y + ".rating"), sec.getInt(x + ".rating")));
+        int i = 1;
+        for (String id : ids.subList(0, Math.min(10, ids.size()))) {
+            s.sendMessage(General.msg(" " + (i++) + ". " + sec.getString(id + ".name") + "  " + sec.getInt(id + ".rating"), NamedTextColor.WHITE));
+        }
+    }
+
     void unlock(Player p, String id, String label) {
         PlayerStore.Data d = g.store.get(p.getUniqueId());
         if (d.getString("titles." + id) != null) return;

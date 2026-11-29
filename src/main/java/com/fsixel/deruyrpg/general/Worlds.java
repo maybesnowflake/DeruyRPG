@@ -42,21 +42,30 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
     Worlds(General g) {
         this.g = g;
         reload();
-        // 무기 스킬의 대상 판정에 PvP 규칙 적용 (피해·끌어오기·넉백 모두 isEnemy 경유)
+        // 무기 스킬의 대상 판정에 PvP 규칙 적용 (피해·끌어오기·넉백 모두 isEnemy 경유) — 두 사람 규칙은 General.pvpBetween
         Targets.pvpAllowed = this::pvp;
     }
 
     void reload() {
-        String hn = g.cfg.getString("hub-world", "");
+        String hn = g.state.getString("hub-world", g.cfg.getString("hub-world", ""));
         World h = hn == null || hn.isBlank() ? null : Bukkit.getWorld(hn);
         hub = h != null ? h : Bukkit.getWorlds().getFirst();
         hubConfigured = h != null;
+        // 바닐라 월드 PvP 플래그가 꺼져 있으면 이벤트 전에 막혀 규칙이 안 먹음 → 관리 월드는 켜고 플러그인 규칙으로 판정
+        if (hubConfigured) hub.setPVP(true);
         if (!hubConfigured) g.plugin.getLogger().info("[일반 모드] 허브 월드 미설정 — /hub set 하면 허브 보호·PvP 규칙이 켜집니다");
         String wn = g.cfg.getString("wild-world", "deruyrpg_wild");
         if (wn != null && !wn.isBlank()) {
             wild = Bukkit.getWorld(wn);
-            if (wild == null) wild = new WorldCreator(wn).createWorld();
+            if (wild != null) wild.setPVP(true);
+            if (wild == null) {
+                if (!startupDone) runPendingWildReset(wn); // 월드를 불러오기 전에만
+                wild = new WorldCreator(wn).createWorld();
+                finishWildReset();
+                if (wild != null) wild.setPVP(true);
+            }
         }
+        startupDone = true;
     }
 
     World hub() {
@@ -68,7 +77,7 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
     }
 
     Location hubSpawn() {
-        Location l = g.cfg.getLocation("hub-spawn");
+        Location l = g.state.getLocation("hub-spawn");
         return l != null && l.getWorld() != null ? l : hub.getSpawnLocation();
     }
 
@@ -82,6 +91,97 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
         return w.getPVP();
     }
 
+    // ================================================================== 야생 시즌 초기화
+    // 상태(state.yml wild.*): season = 현재 시즌, reset.state = none | requested | backedup | failed
+    // 서버 시작 → 야생을 불러오기 전: requested 면 폴더를 backups/ 로 옮김(→ backedup) → 새로 생성(→ none, season+1).
+    // 중간에 꺼져도 다음 시작에서 이어서 진행, 생성 실패 시 백업을 되돌림.
+
+    private boolean startupDone;
+
+    int season() {
+        return g.state.getInt("wild.season", 1);
+    }
+
+    private void runPendingWildReset(String wn) {
+        String st = g.state.getString("wild.reset.state", "none");
+        if (!st.equals("requested")) return;
+        java.io.File dir = new java.io.File(Bukkit.getWorldContainer(), wn);
+        java.io.File backups = new java.io.File(g.plugin.getDataFolder(), "backups");
+        backups.mkdirs();
+        java.io.File dest = new java.io.File(backups, wn + "-season" + season() + "-" + System.currentTimeMillis());
+        try {
+            boolean moved = dir.exists();
+            if (moved) java.nio.file.Files.move(dir.toPath(), dest.toPath());
+            g.state.set("wild.reset.backup", moved ? dest.getAbsolutePath() : null);
+            g.state.set("wild.reset.state", "backedup");
+            g.saveState();
+            g.plugin.getLogger().info("[야생 초기화] 이전 야생 백업: " + dest);
+        } catch (java.io.IOException e) {
+            g.state.set("wild.reset.state", "failed");
+            g.saveState();
+            g.plugin.getLogger().severe("[야생 초기화] 백업 실패 — 초기화 중단, 기존 야생 유지: " + e);
+        }
+    }
+
+    private void finishWildReset() {
+        if (!"backedup".equals(g.state.getString("wild.reset.state"))) return;
+        if (wild == null) { // 생성 실패 → 백업 되돌림
+            String b = g.state.getString("wild.reset.backup");
+            String wn = g.cfg.getString("wild-world", "deruyrpg_wild");
+            try {
+                if (b != null) java.nio.file.Files.move(new java.io.File(b).toPath(), new java.io.File(Bukkit.getWorldContainer(), wn).toPath());
+                wild = new WorldCreator(wn).createWorld();
+            } catch (Exception e) {
+                g.plugin.getLogger().severe("[야생 초기화] 생성·복원 실패: " + e + " — 백업: " + b);
+            }
+            g.state.set("wild.reset.state", "failed");
+        } else {
+            g.state.set("wild.season", g.state.getInt("wild.reset.target", season() + 1));
+            g.state.set("wild.reset.state", "none");
+            g.plugin.getLogger().info("[야생 초기화] 새 시즌 " + season() + " 야생 생성 완료");
+        }
+        g.saveState();
+    }
+
+    void resetCommand(CommandSender s, String[] a) {
+        String st = g.state.getString("wild.reset.state", "none");
+        if (a.length >= 2 && a[1].equalsIgnoreCase("cancel")) {
+            if (st.equals("requested")) {
+                g.state.set("wild.reset.state", "none");
+                g.saveState();
+                s.sendMessage(General.msg("야생 초기화 예약 취소", NamedTextColor.GREEN));
+            }
+            return;
+        }
+        if (a.length >= 3 && a[1].equalsIgnoreCase("confirm") && a[2].equals(String.valueOf(season()))) {
+            g.state.set("wild.reset.state", "requested");
+            g.state.set("wild.reset.target", season() + 1);
+            g.saveState();
+            s.sendMessage(General.msg("예약됨 — 다음 서버 시작 때 야생 시즌 " + season() + " → " + (season() + 1) + " (이전 야생은 plugins/DeruyRPG/backups/ 에 보관)", NamedTextColor.GOLD));
+            Bukkit.broadcast(General.msg("[공지] 다음 서버 재시작 때 야생이 초기화됩니다 — 야생의 건축물·상자는 사라집니다. 필요한 물건은 /storage 보관함으로", NamedTextColor.GOLD));
+            return;
+        }
+        s.sendMessage(General.msg("현재 야생 시즌 " + season() + " · 상태 " + st + "\n다음 서버 시작 때 야생을 새로 만듭니다 (야생의 건축물·상자 모두 사라짐, 백업은 보관).\n확인: /general wildreset confirm " + season() + "  ·  취소: /general wildreset cancel", NamedTextColor.YELLOW));
+    }
+
+    /** 이전 시즌 야생에 있던 사람·리스폰 지점 → 허브. 야생에 들어올 때 시즌 기록. */
+    @EventHandler
+    public void onSeasonJoin(PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        if (wild == null) return;
+        PlayerStore.Data d = g.store.get(p.getUniqueId());
+        int known = d.getInt("wild-season", season());
+        if (known != season()) {
+            Location rs = p.getRespawnLocation();
+            if (rs != null && rs.getWorld() != null && rs.getWorld().equals(wild)) p.setRespawnLocation(null);
+            if (p.getWorld().equals(wild)) {
+                p.teleport(hubSpawn());
+                p.sendMessage(General.msg("야생이 새 시즌으로 초기화되어 허브로 이동했습니다", NamedTextColor.YELLOW));
+            }
+        }
+        d.set("wild-season", season());
+    }
+
     // ================================================================== 명령어
 
     @Override
@@ -93,9 +193,9 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
         }
         if (cmd.getName().equals("hub")) {
             if (args.length >= 1 && args[0].equalsIgnoreCase("set") && p.hasPermission("deruyrpg.admin")) {
-                g.cfg.set("hub-spawn", p.getLocation());
-                g.cfg.set("hub-world", p.getWorld().getName());
-                g.saveCfg();
+                g.state.set("hub-spawn", p.getLocation());
+                g.state.set("hub-world", p.getWorld().getName());
+                g.saveState();
                 reload();
                 p.sendMessage(General.msg("허브 스폰 저장 (" + p.getWorld().getName() + ")", NamedTextColor.GREEN));
                 return true;
@@ -173,7 +273,7 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
         if (!(e.getEntity() instanceof Player victim)) return;
         Player a = attacker(e.getDamager());
         if (a == null || a.equals(victim)) return;
-        if (!pvp(victim.getWorld())) e.setCancelled(true);
+        if (!g.pvpBetween(a, victim)) e.setCancelled(true);
     }
 
     /** 해로운 효과가 하나라도 있는지 (이로운 물약은 PvP 꺼져도 파티원에게 적용). */
@@ -186,19 +286,19 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
 
     @EventHandler(ignoreCancelled = true)
     public void onPotion(PotionSplashEvent e) {
-        if (!(e.getPotion().getShooter() instanceof Player a) || pvp(e.getEntity().getWorld())) return;
+        if (!(e.getPotion().getShooter() instanceof Player a)) return;
         if (!harmful(e.getPotion().getEffects())) return;
-        for (LivingEntity le : e.getAffectedEntities()) if (le instanceof Player p && !p.equals(a)) e.setIntensity(le, 0);
+        for (LivingEntity le : e.getAffectedEntities()) if (le instanceof Player p && !p.equals(a) && !g.pvpBetween(a, p)) e.setIntensity(le, 0);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onCloud(AreaEffectCloudApplyEvent e) {
-        if (!(e.getEntity().getSource() instanceof Player a) || pvp(e.getEntity().getWorld())) return;
+        if (!(e.getEntity().getSource() instanceof Player a)) return;
         AreaEffectCloud c = e.getEntity();
         List<org.bukkit.potion.PotionEffect> fx = new ArrayList<>(c.getCustomEffects());
         if (c.getBasePotionType() != null) fx.addAll(c.getBasePotionType().getPotionEffects());
         if (!harmful(fx)) return;
-        e.getAffectedEntities().removeIf(le -> le instanceof Player p && !p.equals(a));
+        e.getAffectedEntities().removeIf(le -> le instanceof Player p && !p.equals(a) && !g.pvpBetween(a, p));
     }
 
     // ================================================================== 허브 보호
@@ -272,7 +372,7 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
     /** 허브에선 플레이어가 다치지 않음 (공허는 스폰으로). */
     @EventHandler(ignoreCancelled = true)
     public void onHurt(EntityDamageEvent e) {
-        if (!(e.getEntity() instanceof Player p) || !protecting(p.getWorld())) return;
+        if (!(e.getEntity() instanceof Player p) || !protecting(p.getWorld()) || g.arena.busyMatch(p)) return; // 허브 아레나 경기는 예외
         e.setCancelled(true);
         if (e.getCause() == EntityDamageEvent.DamageCause.VOID) p.teleport(hubSpawn());
     }

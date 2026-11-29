@@ -46,6 +46,15 @@ commands:
   title:
     description: 칭호
     permission: deruyrpg.dungeon
+  raid:
+    description: 필드 원정 (참가 신청 /raid join)
+    permission: deruyrpg.dungeon
+  arena:
+    description: PvP 아레나 (랭크 대기열·순위)
+    permission: deruyrpg.dungeon
+  duel:
+    description: 1:1 결투 신청 (비랭크)
+    permission: deruyrpg.dungeon
   general:
     description: general.yml 다시 읽기 (관리자)
     permission: deruyrpg.admin

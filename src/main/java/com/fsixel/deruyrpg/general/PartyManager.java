@@ -106,6 +106,7 @@ final class PartyManager implements Listener, CommandExecutor, TabCompleter {
             Player p = Bukkit.getPlayer(u);
             if (p == null) return party.name(u) + " 접속 안 함";
             if (g.inDungeon(p)) return p.getName() + " 이미 던전 중";
+            if (g.arena.busy(p)) return p.getName() + " 아레나 경기·대기 중";
             if (!g.worlds.isHub(p.getWorld())) return p.getName() + " 허브에 없음 (/hub)";
             if (requireReady && party.members.size() > 1 && !party.ready.contains(u)) return p.getName() + " 준비 안 함 (/party ready)";
         }

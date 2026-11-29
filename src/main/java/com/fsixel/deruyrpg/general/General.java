@@ -33,6 +33,9 @@ public final class General implements DungeonHooks {
     final File cfgFile;
     YamlConfiguration cfg;
     final PlayerStore store;
+    /** 게임 안 명령으로 바뀌는 값 (허브 스폰·레이드 위치·야생 시즌) — general.yml 주석 보존을 위해 분리 */
+    final File stateFile;
+    final YamlConfiguration state;
     final NamespacedKey essenceKey, enhanceKey;
 
     final Worlds worlds;
@@ -44,12 +47,16 @@ public final class General implements DungeonHooks {
     final Quests quests;
     final Ranks ranks;
     final BannedUse banned;
+    final FieldRaid raid;
+    final Arena arena;
 
     public General(DeruyRPG plugin) {
         this.plugin = plugin;
         this.cfgFile = new File(plugin.getDataFolder(), "general.yml");
         if (!cfgFile.exists()) plugin.saveResource("general.yml", false);
         this.cfg = YamlConfiguration.loadConfiguration(cfgFile);
+        this.stateFile = new File(plugin.getDataFolder(), "state.yml");
+        this.state = YamlConfiguration.loadConfiguration(stateFile);
         this.essenceKey = new NamespacedKey(plugin, "essence");
         this.enhanceKey = new NamespacedKey(plugin, "enhance");
         this.store = new PlayerStore(plugin);
@@ -62,7 +69,10 @@ public final class General implements DungeonHooks {
         this.quests = new Quests(this);
         this.ranks = new Ranks(this);
         this.banned = new BannedUse(this);
-        for (Listener l : List.of(store, worlds, storage, parties, mastery, forge, quests, ranks, banned)) {
+        this.raid = new FieldRaid(this);
+        this.arena = new Arena(this);
+        com.fsixel.deruyrpg.util.Targets.pvpPair = this::pvpBetween;
+        for (Listener l : List.of(store, worlds, storage, parties, mastery, forge, quests, ranks, banned, raid, arena)) {
             plugin.getServer().getPluginManager().registerEvents(l, plugin);
         }
         command("hub", worlds);
@@ -75,10 +85,17 @@ public final class General implements DungeonHooks {
         command("quests", quests);
         command("rank", ranks);
         command("title", ranks);
+        command("raid", raid);
+        command("arena", arena);
+        command("duel", arena);
         command("general", (s, c, l, a) -> {
             if (!s.hasPermission("deruyrpg.admin")) return true;
+            if (a.length >= 1 && a[0].equalsIgnoreCase("wildreset")) {
+                worlds.resetCommand(s, a);
+                return true;
+            }
             reload();
-            s.sendMessage(Component.text("general.yml 다시 읽음", NamedTextColor.GREEN));
+            s.sendMessage(Component.text("general.yml 다시 읽음 (야생 초기화: /general wildreset)", NamedTextColor.GREEN));
             return true;
         });
         plugin.dungeons().setHooks(this);
@@ -99,15 +116,17 @@ public final class General implements DungeonHooks {
         worlds.reload();
     }
 
-    void saveCfg() {
+    void saveState() {
         try {
-            cfg.save(cfgFile);
+            state.save(stateFile);
         } catch (IOException e) {
-            plugin.getLogger().warning("general.yml 저장 실패: " + e);
+            plugin.getLogger().warning("state.yml 저장 실패: " + e);
         }
     }
 
     public void shutdown() {
+        arena.shutdown();
+        raid.shutdown();
         queue.shutdown();
         storage.flushAll();
         store.shutdown();
@@ -115,6 +134,12 @@ public final class General implements DungeonHooks {
 
     public PlayerStore store() {
         return store;
+    }
+
+    /** 두 플레이어 사이 PvP: 아레나 경기 규칙 우선, 없으면 피해자 월드 규칙. */
+    boolean pvpBetween(Player a, Player b) {
+        Boolean o = arena.pvpOverride(a, b);
+        return o != null ? o : worlds.pvp(b.getWorld());
     }
 
     boolean inDungeon(Player p) {

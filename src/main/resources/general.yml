@@ -50,6 +50,22 @@ quests:
   per-day: 3
   reward-essence: 1
   reward-emerald: 16
+  per-week: 3                # 주간 의뢰 (월요일 0시 갱신, 켜진 콘텐츠만 출제)
+  weekly-reward-essence: 5
+  weekly-reward-emerald: 64
+
+raid:                        # 필드 원정 "이끼 수문장" — 장소는 /raid set (야생에서)
+  enabled: false
+  times: ["20:00", "22:00"]  # 출현 시각 (timezone 기준), 3분 전부터 /raid join 모집
+  minutes: 15                # 제한 시간
+  base-players: 6            # 보스 체력 설정이 맞춰진 인원
+  scale-per-player: 0.15     # 신청 인원 1명당 체력 ±15% (0.6 ~ max-scale)
+  max-scale: 5
+  reward-essence: 2          # 참여 보상 (보스 48칸 안 활동 60초 이상)
+  reward-emerald: 32
+  top-bonus-essence: 2       # 피해 상위 3명 추가
+
+# 아레나: 좌표만 /arena set <이름> a|b (관리자). 경기 중인 두 사람끼리만 PvP — 위 pvp 설정과 무관
 
 ranks:
   balance-version: 1       # 밸런스를 크게 바꾸면 올려서 기록을 새로 시작
