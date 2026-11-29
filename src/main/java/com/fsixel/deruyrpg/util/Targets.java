@@ -35,6 +35,9 @@ public final class Targets {
         return e.getPersistentDataContainer().has(SUMMON_KEY, PersistentDataType.BYTE);
     }
 
+    /** 플레이어를 스킬 대상으로 삼아도 되는 월드인지 (일반 모드가 설정, 기본 허용). */
+    public static java.util.function.Predicate<org.bukkit.World> pvpAllowed = w -> true;
+
     public static boolean isAlly(Player self, Entity other) {
         if (other.equals(self)) return true;
         if (!(other instanceof Player op)) return false;
@@ -47,6 +50,7 @@ public final class Targets {
     /** 공격 가능한 대상인지 (자신·아군·소환물·관전자·크리에이티브·갑옷거치대 제외). */
     public static boolean isEnemy(Player self, Entity e) {
         if (!(e instanceof LivingEntity le) || le.isDead()) return false;
+        if (e instanceof Player p && !pvpAllowed.test(p.getWorld())) return false; // 월드별 PvP 규칙 (일반 모드 general.yml)
         if (e instanceof ArmorStand || isSummon(e)) return false;
         if (isAlly(self, e)) return false;
         if (e instanceof Player p && (p.getGameMode() == GameMode.SPECTATOR || p.getGameMode() == GameMode.CREATIVE)) {

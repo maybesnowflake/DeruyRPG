@@ -1,0 +1,56 @@
+# DeruyRPG 일반 모드 설정 (/general reload — 관리자)
+# 구조: 허브(고정, 보호) + 야생(자원, 초기화 가능) + 던전(별도 월드, 나중에 별도 서버)
+
+hub-world: ""            # 비우면 서버 기본 월드
+wild-world: deruyrpg_wild  # 없으면 자동 생성 (일반 지형)
+wild-radius: 3000        # /wild 무작위 위치 반경 (야생 스폰 기준)
+wild-cooldown-seconds: 60
+timezone: Asia/Seoul     # 일일 의뢰 갱신 기준 (자정)
+
+pvp:                     # 무기 스킬 포함 플레이어 간 피해·강제 이동
+  hub: false
+  wild: false            # PvP 전용 공간이 생기면 그 월드 이름을 worlds 에 추가
+  dungeon: false
+  worlds: {}             # 예: { pvp_arena: true }
+
+hub-protection:
+  enabled: true          # 블록 부수기·설치·물 붓기·불 등 금지 (deruyrpg.build 권한 예외), 피해·배고픔 없음
+
+storage-only-in-hub: true  # /storage 개인 보관함은 허브에서만
+
+party:
+  max-size: 6
+  offline-grace-seconds: 300   # 접속 끊긴 파티원 자동 제외까지
+  invite-seconds: 60
+
+dungeon:
+  max-concurrent: 2      # 동시에 도는 던전 판 수 (넘치면 대기열)
+  # 반입 금지: 입장 시 개인 임시 보관 → 귀환 때 반환
+  banned-items: [GOLDEN_APPLE, ENCHANTED_GOLDEN_APPLE, POTION, SPLASH_POTION, LINGERING_POTION, TOTEM_OF_UNDYING, ENDER_PEARL, CHORUS_FRUIT]
+
+rewards:                 # 챕터 클리어 보상 (강화 재료 = 챕터 정수)
+  per-clear: 3
+  no-death-bonus: 1
+  essence:               # 챕터 id → 정수 이름
+    jungle: "이끼 정수"
+
+mastery:
+  xp-per-kill: 1
+  xp-dungeon-kill: 2
+  max-level: 10
+  damage-per-level: 0.01   # 레벨당 몹 상대 피해 +1% (PvP 미적용)
+
+forge:
+  max-level: 5
+  damage-per-level: 0.03   # 강화당 몹 상대 피해 +3% (PvP 미적용)
+  # 강화 비용: (현재 강화 +1) × cost-per-level 개의 정수 (아무 챕터 정수)
+  cost-per-level: 2
+
+quests:
+  per-day: 3
+  reward-essence: 1
+  reward-emerald: 16
+
+ranks:
+  balance-version: 1       # 밸런스를 크게 바꾸면 올려서 기록을 새로 시작
+  top: 5

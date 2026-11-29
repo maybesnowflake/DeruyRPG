@@ -15,10 +15,48 @@ commands:
     usage: /dg <status|vote|next|leave|start|stop|set|setreturn|reload|lives>
     permission: deruyrpg.dungeon
 
+  hub:
+    description: 허브로 이동 (관리자 /hub set)
+    permission: deruyrpg.dungeon
+  wild:
+    description: 야생 무작위 위치로 이동
+    permission: deruyrpg.dungeon
+  storage:
+    description: 개인 보관함 (허브)
+    permission: deruyrpg.dungeon
+  party:
+    description: 파티 (/party help)
+    aliases: [pt]
+    permission: deruyrpg.dungeon
+  pc:
+    description: 파티 채팅
+    permission: deruyrpg.dungeon
+  mastery:
+    description: 무기 숙련도
+    permission: deruyrpg.dungeon
+  forge:
+    description: 대장간 무기 강화 (허브)
+    permission: deruyrpg.dungeon
+  quests:
+    description: 오늘의 의뢰
+    permission: deruyrpg.dungeon
+  rank:
+    description: 던전 랭킹
+    permission: deruyrpg.dungeon
+  title:
+    description: 칭호
+    permission: deruyrpg.dungeon
+  general:
+    description: general.yml 다시 읽기 (관리자)
+    permission: deruyrpg.admin
+
 permissions:
   deruyrpg.dungeon:
     description: /dg 기본 명령 (투표·다음·상태·나가기)
     default: true
   deruyrpg.admin:
     description: /rpg 명령어
+    default: op
+  deruyrpg.build:
+    description: 허브 보호 무시 (블록 편집)
     default: op

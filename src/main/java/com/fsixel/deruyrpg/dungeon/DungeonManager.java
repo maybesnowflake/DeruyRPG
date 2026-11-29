@@ -217,7 +217,7 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
         accrueBoss(run);
         runLog.write(run, cleared ? "clear" : stopping ? "stop" : "fail", run.startNames);
         List<UUID> endMembers = new ArrayList<>(run.members);
-        Location back = returnLoc != null ? returnLoc : Bukkit.getWorlds().getFirst().getSpawnLocation();
+        Location back = back();
         for (UUID u : run.members) {
             byPlayer.remove(u);
             Player p = Bukkit.getPlayer(u);
@@ -849,7 +849,7 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
         }
         p.setGameMode(gm);
         content.purge(p);
-        p.teleport(returnLoc != null ? returnLoc : Bukkit.getWorlds().getFirst().getSpawnLocation());
+        p.teleport(back());
         hooks.afterLeave(p);
         p.sendMessage(Component.text("[던전] 이전 판이 중단돼 원래 상태로 복구했습니다", NamedTextColor.YELLOW));
     }
@@ -860,7 +860,7 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
         if (run == null) return;
         UUID u = e.getPlayer().getUniqueId();
         restore(run, e.getPlayer());
-        Location back = returnLoc != null ? returnLoc : Bukkit.getWorlds().getFirst().getSpawnLocation();
+        Location back = back();
         e.getPlayer().teleport(back);
         hooks.afterLeave(e.getPlayer());
         run.members.remove(u);
@@ -922,6 +922,17 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
     }
 
     // ================================================================== 공개 API (상점 등)
+
+    /** 귀환 지점: dungeon.yml return → 일반 모드 허브 스폰 → 기본 월드 스폰. */
+    private Location back() {
+        if (returnLoc != null) return returnLoc;
+        Location h = hooks.returnLocation();
+        return h != null ? h : Bukkit.getWorlds().getFirst().getSpawnLocation();
+    }
+
+    public java.util.Set<String> chapterIds() {
+        return java.util.Collections.unmodifiableSet(chapters.keySet());
+    }
 
     public void setHooks(DungeonHooks h) {
         hooks = h != null ? h : DungeonHooks.NONE;
@@ -1075,7 +1086,7 @@ public final class DungeonManager implements Listener, CommandExecutor, TabCompl
         if (run == null) return;
         UUID u = p.getUniqueId();
         restore(run, p);
-        p.teleport(returnLoc != null ? returnLoc : Bukkit.getWorlds().getFirst().getSpawnLocation());
+        p.teleport(back());
         hooks.afterLeave(p);
         run.members.remove(u);
         run.down.remove(u);

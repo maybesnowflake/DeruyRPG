@@ -18,6 +18,11 @@ public interface DungeonHooks {
     default void afterLeave(Player p) {
     }
 
+    /** 귀환 지점 (dungeon.yml return 이 없을 때). null 이면 기본 월드 스폰. */
+    default @org.jetbrains.annotations.Nullable org.bukkit.Location returnLocation() {
+        return null;
+    }
+
     /** 판 종료 (클리어·실패·중단). members = 끝까지 남은 참가자. */
     default void runEnded(Result r) {
     }
