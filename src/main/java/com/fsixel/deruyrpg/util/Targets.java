@@ -40,9 +40,13 @@ public final class Targets {
     /** 두 플레이어 사이 PvP 허용 (아레나 경기 등 개인 규칙 포함, 일반 모드가 설정). 기본 = 대상 월드 규칙. */
     public static java.util.function.BiPredicate<Player, Player> pvpPair = (a, b) -> pvpAllowed.test(b.getWorld());
 
+    /** 두 플레이어가 서로 지원(회복·버프)해도 되는지 (아레나 경기 경계, 일반 모드가 설정). 기본 허용. */
+    public static java.util.function.BiPredicate<Player, Player> allyPair = (a, b) -> true;
+
     public static boolean isAlly(Player self, Entity other) {
         if (other.equals(self)) return true;
         if (!(other instanceof Player op)) return false;
+        if (!allyPair.test(self, op)) return false; // 아레나 경기 밖에서 경기 참가자 지원 금지
         // 메인 스코어보드(/team) 기준 — TAB 같은 플러그인이 개인 스코어보드를 줘도 팀 판정 유지
         Team team = org.bukkit.Bukkit.getScoreboardManager().getMainScoreboard().getEntryTeam(self.getName());
         if (team == null) team = self.getScoreboard().getEntryTeam(self.getName());

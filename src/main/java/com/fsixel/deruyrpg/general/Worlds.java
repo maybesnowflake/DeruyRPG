@@ -286,7 +286,10 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
 
     @EventHandler(ignoreCancelled = true)
     public void onPotion(PotionSplashEvent e) {
-        if (!(e.getPotion().getShooter() instanceof Player a)) return;
+        if (!(e.getPotion().getShooter() instanceof Player a)) { // 발사기 등: 경기 참가자에겐 적용 안 함
+            for (LivingEntity le : e.getAffectedEntities()) if (le instanceof Player p && g.arena.busyMatch(p)) e.setIntensity(le, 0);
+            return;
+        }
         boolean bad = harmful(e.getPotion().getEffects());
         for (LivingEntity le : e.getAffectedEntities()) {
             if (!(le instanceof Player p) || p.equals(a)) continue;
@@ -296,7 +299,10 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
 
     @EventHandler(ignoreCancelled = true)
     public void onCloud(AreaEffectCloudApplyEvent e) {
-        if (!(e.getEntity().getSource() instanceof Player a)) return;
+        if (!(e.getEntity().getSource() instanceof Player a)) {
+            e.getAffectedEntities().removeIf(le -> le instanceof Player p && g.arena.busyMatch(p));
+            return;
+        }
         AreaEffectCloud c = e.getEntity();
         List<org.bukkit.potion.PotionEffect> fx = new ArrayList<>(c.getCustomEffects());
         if (c.getBasePotionType() != null) fx.addAll(c.getBasePotionType().getPotionEffects());

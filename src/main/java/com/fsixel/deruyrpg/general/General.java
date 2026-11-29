@@ -72,6 +72,7 @@ public final class General implements DungeonHooks {
         this.raid = new FieldRaid(this);
         this.arena = new Arena(this);
         com.fsixel.deruyrpg.util.Targets.pvpPair = this::pvpBetween;
+        com.fsixel.deruyrpg.util.Targets.allyPair = (a, b) -> !arena.interferes(a, b);
         for (Listener l : List.of(store, worlds, storage, parties, mastery, forge, quests, ranks, banned, raid, arena)) {
             plugin.getServer().getPluginManager().registerEvents(l, plugin);
         }
