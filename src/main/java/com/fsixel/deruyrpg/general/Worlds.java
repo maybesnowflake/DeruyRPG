@@ -287,8 +287,11 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
     @EventHandler(ignoreCancelled = true)
     public void onPotion(PotionSplashEvent e) {
         if (!(e.getPotion().getShooter() instanceof Player a)) return;
-        if (!harmful(e.getPotion().getEffects())) return;
-        for (LivingEntity le : e.getAffectedEntities()) if (le instanceof Player p && !p.equals(a) && !g.pvpBetween(a, p)) e.setIntensity(le, 0);
+        boolean bad = harmful(e.getPotion().getEffects());
+        for (LivingEntity le : e.getAffectedEntities()) {
+            if (!(le instanceof Player p) || p.equals(a)) continue;
+            if (g.arena.interferes(a, p) || (bad && !g.pvpBetween(a, p))) e.setIntensity(le, 0); // 아레나 외부 개입은 이로운 것도 차단
+        }
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -297,8 +300,8 @@ final class Worlds implements Listener, CommandExecutor, TabCompleter {
         AreaEffectCloud c = e.getEntity();
         List<org.bukkit.potion.PotionEffect> fx = new ArrayList<>(c.getCustomEffects());
         if (c.getBasePotionType() != null) fx.addAll(c.getBasePotionType().getPotionEffects());
-        if (!harmful(fx)) return;
-        e.getAffectedEntities().removeIf(le -> le instanceof Player p && !p.equals(a) && !g.pvpBetween(a, p));
+        boolean bad = harmful(fx);
+        e.getAffectedEntities().removeIf(le -> le instanceof Player p && !p.equals(a) && (g.arena.interferes(a, p) || (bad && !g.pvpBetween(a, p))));
     }
 
     // ================================================================== 허브 보호

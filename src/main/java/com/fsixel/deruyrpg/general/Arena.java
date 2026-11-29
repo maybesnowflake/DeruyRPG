@@ -120,6 +120,12 @@ final class Arena implements Listener, CommandExecutor, TabCompleter {
         return !arenaNames().isEmpty();
     }
 
+    /** 한쪽이라도 경기 중인데 같은 경기가 아니면 외부 개입 (이로운 물약 포함 차단). */
+    boolean interferes(Player a, Player b) {
+        Match ma = byPlayer.get(a.getUniqueId()), mb = byPlayer.get(b.getUniqueId());
+        return (ma != null || mb != null) && ma != mb;
+    }
+
     boolean busyMatch(Player p) {
         return byPlayer.containsKey(p.getUniqueId());
     }
